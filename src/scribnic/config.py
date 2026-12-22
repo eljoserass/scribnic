@@ -45,7 +45,7 @@ class RuntimeConfig:
     name: str
     engine: str
     settings: dict[str, object] = field(default_factory=dict)
-    assets: dict[str, dict[str, str]] = field(default_factory=dict)
+    assets: dict[str, dict[str, object]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
