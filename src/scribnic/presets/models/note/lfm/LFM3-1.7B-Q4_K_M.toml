@@ -19,5 +19,4 @@ min_p = 0.0
 repeat_penalty = 1.1
 repeat_last_n = 64
 seed = 42
-max_tokens = 768
-max_input_chars = 12000
+max_tokens = 2048

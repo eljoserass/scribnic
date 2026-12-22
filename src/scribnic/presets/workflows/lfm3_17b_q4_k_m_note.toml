@@ -16,9 +16,6 @@ temperature = 0.1
 # Prefilling a closed block emits an orphan closing tag in b11946.
 thinking = true
 
-[steps.note.runtime_settings]
-context_size = 8192
-
 # Tables replace the runtime preset table, so retain its server options explicitly.
 [steps.note.runtime_settings.server_options]
 jinja = true

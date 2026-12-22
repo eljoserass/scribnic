@@ -304,8 +304,11 @@ explicit file, a `default.toml`, or the only workflow in a directory. Sampling,
 templates, devices, and threads are configured in TOML. The `external_endpoint`
 preset reads `SCRIBNIC_BASE_URL` and `SCRIBNIC_API_KEY`.
 
-Inputs over the configured limit are rejected rather than truncated, and an
-incomplete note or one containing thinking tags is not accepted.
+The model context limits how long a transcript can be. The default, 32,768 tokens,
+holds about one hour of speech. A longer transcript is rejected with the
+`context_size` it needs; nothing is truncated. An incomplete note or one containing
+thinking tags is not accepted. A small model can still leave out much of a long
+consultation: see [long consultations](docs/note_models.md#long-consultations).
 
 ## Outputs and observability
 
