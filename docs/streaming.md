@@ -138,12 +138,10 @@ whisper-server maps the times back to the window, so they stay relative to the
 original audio. A recording without speech gives an empty transcript and
 [no note](python_api.md#recordings-without-speech).
 
-Voice detection has a cost here. On eight two-minute excerpts with Whisper small, it
-cut word errors from 25.9% to 18.6%, mostly repeated or invented words. But the words
-recognized correctly fell from 2,182 to 2,166 of 2,581, and one lost phrase said how
-long an episode lasted ("hasta media hora"). With Whisper base, long pauses made the
-loss larger. Offline recognition lost nothing on balance. The detector settings have
-not been tuned for windows.
+On eight two-minute excerpts with Whisper small, detection changed word errors from
+19.3% to 18.6%, and the words recognized correctly from 2,142 to 2,166 of 2,581. It
+does not prevent every loss: Whisper can skip a whole phrase in a window, with or
+without detection, and moving the window by 20 ms can be enough to lose or recover it.
 
 Boundary errors and repetitions still need evaluation. The result is not
 guaranteed to match offline inference, nor to use less compute: the model stays
