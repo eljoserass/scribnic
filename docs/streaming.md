@@ -143,6 +143,13 @@ On eight two-minute excerpts with Whisper small, detection changed word errors f
 does not prevent every loss: Whisper can skip a whole phrase in a window, with or
 without detection, and moving the window by 20 ms can be enough to lose or recover it.
 
+`whisper_bonsai_streaming` waits for 500 ms of silence before cutting and keeps 200 ms
+around the speech, instead of the preset's 100 and 30. On eight recordings that were
+not used to choose them, word errors went from 18.1% to 16.4% (17.0% without
+detection). None of 32 clips without speech reached the note. Quiet speech (-20 dB)
+still lost one phrase. Use these values only with the 12.8 s encoder context: with
+30 s they lost a whole diagnosis sentence.
+
 Boundary errors and repetitions still need evaluation. The result is not
 guaranteed to match offline inference, nor to use less compute: the model stays
 loaded but the encoder reprocesses every window. The official `whisper-stream`

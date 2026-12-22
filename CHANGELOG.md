@@ -44,6 +44,7 @@ see [docs/releasing.md](docs/releasing.md).
 - All bundled Whisper presets detect speech first. This changes the transcripts of
   `whisper_bonsai` and `whisper_bonsai_streaming`; `whisper_bonsai_vad` is now the
   same as `whisper_bonsai`. Run `scribnic setup` again before using `--offline`.
+  `whisper_bonsai_streaming` uses gentler detector settings, so fewer phrases are lost.
   Custom workflows that send Whisper presets to an external server need a VAD model
   there, or `vad = false`.
 - Labels for music, applause, and silence are dropped from transcripts.

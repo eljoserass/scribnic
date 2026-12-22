@@ -14,6 +14,10 @@ window_seconds = 10
 overlap_seconds = 2
 # Encode the window and a margin instead of 30 s: half the time on an RK3588.
 encoder_context_seconds = 12.8
+# Fewer cuts and more margin around speech. Chosen for the 12.8 s above: with 30 s
+# these two values lost whole sentences.
+vad_min_silence_duration_ms = 500
+vad_speech_pad_ms = 200
 
 [steps.note]
 backend = "openai_chat"
