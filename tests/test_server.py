@@ -534,10 +534,13 @@ class ContractTests(ServerTests):
         self.assertIn('"microphone_failed"', (self.data / "usage.jsonl").read_text())
 
     def test_silence_ends_in_a_clear_error(self) -> None:
-        """No note is requested for an empty transcript."""
-        self.engines.text = "  "
-        view = self.wait_status(self.upload(), "error")
-        self.assertIn("No speech", view["error"])
+        """Nobody spoke: that is no engine failure, so the models stay loaded."""
+        for text in ("  ", "[SONIDO DE PUERTA]"):
+            with self.subTest(text=text):
+                self.engines.text = text
+                view = self.wait_status(self.upload(), "error")
+                self.assertIn("No speech", view["error"])
+                self.wait(lambda: self.state() == "ready")
         self.assertEqual(self.sessions_opened, 1)
 
     def test_delete_leaves_no_clinical_text(self) -> None:

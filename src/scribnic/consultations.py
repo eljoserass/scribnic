@@ -25,6 +25,7 @@ from .audio_stream import TranscriptUpdate, wav_chunks
 from .config import WorkflowConfig
 from .notes import format_conversation
 from .planning import resolve_plan
+from .sound_labels import contains_words
 from .storage import artifact_directory, write_json
 from .telemetry.progress import ProgressEvent, observe_progress
 from .workflow import WorkflowSession
@@ -520,7 +521,7 @@ class ConsultationService:
             if consultation.cancelled.is_set():
                 raise InterruptedError("The consultation was cancelled.")
             consultation.transcript = format_conversation(transcript)
-            if not transcript.text.strip():
+            if not contains_words(transcript.text):
                 consultation.error_code = "no_speech"
                 raise ValueError("No speech was recognized in the audio.")
             consultation.status = "writing_note"
