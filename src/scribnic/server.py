@@ -441,8 +441,7 @@ def _default_microphone(device: str | None) -> OpenMicrophone:
         """Import the capture library lazily; uploads work without it."""
         from .microphone import Microphone
 
-        selected = int(device) if device is not None and device.isdigit() else device
-        return Microphone(selected)
+        return Microphone(device)
 
     return open_microphone
 
