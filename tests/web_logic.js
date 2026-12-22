@@ -3,11 +3,11 @@
  * browser, so the project needs no Node. Returns the failures as text.
  */
 
-import { normalizeAddress } from "/js/box.js";
-import * as consultation from "/js/consultation.js";
-import { follow } from "/js/follow.js";
-import { duration } from "/js/format.js";
-import { SseParser } from "/js/sse.js";
+import { normalizeAddress } from "/js/core/box.js";
+import * as consultation from "/js/core/consultation.js";
+import { follow } from "/js/core/follow.js";
+import { duration } from "/js/text/format.js";
+import { SseParser } from "/js/core/sse.js";
 
 const BOX = "http://box:8000";
 const T1 = "2026-12-22T10:00:00.000Z";

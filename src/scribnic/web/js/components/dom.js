@@ -43,7 +43,7 @@ export function ask({ title, text, choices }) {
     const buttons = choices.map(({ value, label, danger }) =>
       h("button", {
         type: "button",
-        class: danger ? "danger" : "secondary",
+        class: danger ? "danger" : "primary",
         onclick: () => dialog.close(value),
       }, label));
     const dialog = h(

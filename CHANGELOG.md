@@ -27,6 +27,10 @@ see [docs/releasing.md](docs/releasing.md).
   the AI box, shows the transcript as it arrives, and lets the clinician edit, sign,
   copy, and download the note. Plain files, no Node or internet needed. Consultations
   are kept in the browser. See [docs/web_client.md](docs/web_client.md).
+- The clinician's page has its own look, light and dark, with the day's consultations
+  at the side and out of sight while recording. It is made of Web Components, without
+  a framework or a build, that a browser extension or a desktop window could reuse.
+  See [docs/web_design.md](docs/web_design.md).
 - `scribnic run` without an input file records from the microphone and shows the
   transcript live. Enter finishes and writes the note; Ctrl+C cancels and keeps the
   recording. `--device` selects an input, `scribnic devices` lists them, and

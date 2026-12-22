@@ -356,6 +356,7 @@ services. The live MOSS test runs with `SCRIBNIC_LIVE_TESTS=1` and
 | [Incremental audio](docs/streaming.md) | Microphone recording, `run_stream`, Whisper windows, NVIDIA WebSocket, measurement |
 | [NVIDIA NeMo](docs/nvidia.md) | nemo-speech server, offline and streaming modes, diarization strategy |
 | [Web page](docs/web_client.md) | The clinician's page: use, where the data is, development |
+| [Web page design](docs/web_design.md) | How it looks and why, its layers, and using its components elsewhere |
 | [Speech presets](docs/asr_presets.md) | Whisper sizes and Parakeet v3 presets and how to compare them |
 | [Note models](docs/note_models.md) | Text note generators, quantizations, sampling profiles |
 | [LFM3-Audio](docs/lfm3.md) | Direct audio-to-note with incremental prefill |

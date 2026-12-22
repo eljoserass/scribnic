@@ -82,10 +82,13 @@ uv run --no-project --with playwright python -m unittest discover \
 
 Where to change things, inside `src/scribnic/web/js`:
 
-- `strings.js`: every text. Add a language here.
-- `note_actions.js`: what can be done with a signed note. An EHR adapter goes here.
-- `consultation.js`: the states of a consultation, as pure functions.
-- `follow.js`: reconnection. `session.js`: everything else the page can do.
+- `text/strings.js`: every text. Add a language here.
+- `screens/note_actions.js`: what can be done with a signed note. An EHR adapter goes
+  here.
+- `core/consultation.js`: the states of a consultation, as pure functions.
+- `core/follow.js`: reconnection. `core/session.js`: everything else the page can do.
+- `components`: what the page is made of. [web_design.md](web_design.md) explains the
+  look, the layers, and how to use the components outside this page.
 
 Transcripts and notes are model output. Insert them as text, never as HTML. The
 page's Content-Security-Policy blocks inline scripts and other hosts' scripts as a

@@ -6,8 +6,8 @@
  * @typedef {{text: string, signedAt: string, startedAt: string}} SignedNote
  */
 
-import { fileTime } from "./format.js";
-import { strings } from "./strings.js";
+import { fileTime } from "../text/format.js";
+import { strings } from "../text/strings.js";
 
 /** @type {{label: string, run: (note: SignedNote) => Promise<string>}[]} */
 export const noteActions = [

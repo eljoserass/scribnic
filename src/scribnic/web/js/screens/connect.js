@@ -1,13 +1,15 @@
 /** Asks for the box address and access code. */
 
-import { BoxError, normalizeAddress } from "../box.js";
-import { h, setMessage } from "../dom.js";
-import { errorText } from "../messages.js";
-import { strings } from "../strings.js";
+import { BoxError, normalizeAddress } from "../core/box.js";
+import { h, setMessage } from "../components/dom.js";
+import { errorText } from "../text/messages.js";
+import { strings } from "../text/strings.js";
 
 const text = strings.connect;
 
 export class ConnectScreen {
+  focused = false;
+
   #session;
   #address;
   #code;
@@ -84,7 +86,7 @@ export class ConnectScreen {
       this.#code.value = "";
       this.#code.focus();
     };
-    return h("button", { type: "button", class: "secondary", onclick: forget }, text.forget);
+    return h("button", { type: "button", class: "plain", onclick: forget }, text.forget);
   }
 
   async #connect() {

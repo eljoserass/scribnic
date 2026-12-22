@@ -41,9 +41,39 @@ class WebFileTests(unittest.TestCase):
     def test_every_imported_module_exists(self):
         for path in self.scripts:
             text = path.read_text(encoding="utf-8")
-            for target in re.findall(r'from "(\.[^"]+)"', text):
+            for target in re.findall(r'(?:from|import) "(\.[^"]+)"', text):
                 with self.subTest(module=path.name, target=target):
                     self.assertTrue((path.parent / target).is_file())
+
+    def test_layers_only_use_the_ones_they_may(self):
+        """The core and the components can leave this page without dragging it along."""
+        allowed = {
+            "core": {"core"},
+            "text": {"text"},
+            "components": {"components", "text"},
+        }
+        root = WEB_ROOT / "js"
+        for layer, others in allowed.items():
+            for path in (root / layer).glob("*.js"):
+                text = path.read_text(encoding="utf-8")
+                for target in re.findall(r'(?:from|import) "(\.[^"]+)"', text):
+                    used = (path.parent / target).resolve().relative_to(root).parts[0]
+                    with self.subTest(module=path.name, target=target):
+                        self.assertIn(used, others)
+
+    def test_core_and_texts_do_not_touch_the_screen(self):
+        for layer in ("core", "text"):
+            for path in (WEB_ROOT / "js" / layer).glob("*.js"):
+                with self.subTest(path.name):
+                    text = path.read_text(encoding="utf-8")
+                    self.assertNotRegex(text, r"\bdocument\.|HTMLElement")
+
+    def test_coral_is_only_for_recording(self):
+        for path in [*self.scripts, *WEB_ROOT.glob("*.css")]:
+            text = path.read_text(encoding="utf-8")
+            for rule in re.findall(r"([^{};]+)\{[^{}]*var\(--(?:on-)?live", text):
+                with self.subTest(file=path.name, rule=rule.strip()):
+                    self.assertRegex(rule, r"recording|reminder|ready.*hover")
 
 
 class FakeBoxTests(unittest.TestCase):
