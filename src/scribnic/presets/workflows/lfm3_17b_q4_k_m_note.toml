@@ -20,6 +20,8 @@ thinking = true
 [steps.note.runtime_settings.server_options]
 jinja = true
 context-shift = false
+# Forget finished consultations: by default the server keeps up to 8 GB of them.
+cache-ram = 0
 temp = 0.0
 top-k = 50
 top-p = 1.0

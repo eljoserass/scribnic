@@ -66,6 +66,9 @@ see [docs/releasing.md](docs/releasing.md).
 - An incomplete note now says whether the context or `max_tokens` ran out, and a
   timeout names the setting to raise.
 
+- A session that writes many notes no longer grows with each one. llama-server kept up
+  to 8 GB of earlier consultations in memory; that cache is now off.
+
 ### Changes
 
 - Text note workflows use a 32,768-token context (was 8,192), up to 2,048 output
