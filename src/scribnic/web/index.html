@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <!-- connect-src stays open because the clinician types the box address. Only
+         this page's own scripts can run, and none of them builds HTML from text. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src http: https:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Scribnic</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Shown only while the scripts load, or if the browser blocks them. -->
+      <p class="boot">
+        Cargando. Si no aparece nada más, abre esta página desde el box o desde un
+        servidor local, no como archivo suelto.
+      </p>
+    </div>
+  </body>
+</html>
