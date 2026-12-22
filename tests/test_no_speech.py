@@ -175,7 +175,7 @@ class NoSpeechWorkflowTests(unittest.TestCase):
             self.assertTrue((root / "run" / "transcript.json").is_file())
             self.assertFalse((root / "run" / "note.txt").exists())
         self.assert_refused(refused.exception)
-        self.assertEqual(refused.exception.result.source.path, path)
+        self.assertEqual(refused.exception.result.source.path, path.resolve())
         self.assertEqual(refused.exception.result.transcript, transcript)
 
     def test_stream_keeps_the_recording_but_gets_no_note(self) -> None:
