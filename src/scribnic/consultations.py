@@ -238,7 +238,11 @@ class ConsultationService:
         return self._begin("microphone", self.new_directory(), audio_seconds=0.0)
 
     def new_directory(self) -> Path:
-        """Create the private directory of a consultation; its name is the ID."""
+        """Create the private directory of a consultation; its name is the ID.
+
+        IDs are 128 random bits: browsers keep notes under them, so none may repeat,
+        not even after the data directory is wiped.
+        """
         directory = self._directory / secrets.token_hex(16)
         directory.mkdir(mode=0o700)
         return directory
