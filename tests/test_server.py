@@ -557,7 +557,7 @@ class ContractTests(ServerTests):
         self.assertEqual((status, body), (204, b""))
         self.assert_error(self.request("GET", path), 404, "not_found")
         kept = {
-            str(path.relative_to(self.data)): path.read_text()
+            path.relative_to(self.data).as_posix(): path.read_text()
             for path in self.data.rglob("*")
             if path.is_file()
         }
