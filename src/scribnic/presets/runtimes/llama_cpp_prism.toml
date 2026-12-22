@@ -8,7 +8,8 @@ context_size = 8192
 # threads: 6, or only the fast cores when the processor mixes fast and slow ones.
 gpu_layers = "auto"
 startup_timeout = 90
-timeout = 120
+# Reading a full context takes over 5 minutes on a small ARM board.
+timeout = 600
 
 [assets.linux-x86_64]
 url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-ubuntu-x64.tar.gz"

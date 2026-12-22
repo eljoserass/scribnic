@@ -45,6 +45,8 @@ see [docs/releasing.md](docs/releasing.md).
 - On processors that mix fast and slow cores, Linux only, the native engines use the
   fast ones by default. On an RK3588 Whisper small went from about 5.6 to 4.5 s for a
   10 s window. Setting `threads` still wins.
+- llama.cpp engines get 600 s per request instead of 120 s. An RK3588 reads about 24
+  tokens per second, so the note of a consultation over about 12 minutes timed out.
 
 ### Maintenance
 
