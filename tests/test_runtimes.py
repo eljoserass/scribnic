@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scribnic.config import load_workflow
-from scribnic.downloads import PreparedStep
+from scribnic.downloads import PreparedStep, prepare_binary
 from scribnic.runtimes import LlamaServer, WhisperServer
 
 
@@ -81,6 +81,25 @@ class NativeServerTests(unittest.TestCase):
         self.assertEqual(metadata["distribution"], "prism")
         self.assertEqual(len(metadata["binary_sha256"]), 64)
         self.assertIn("--metrics", server.command)
+
+    def test_linux_arm64_selects_an_arm64_llama_server(self) -> None:
+        """An ARM machine resolves both llama.cpp distributions to ARM builds."""
+        for workflow in ("bonsai_note", "qwen35_2b_q8_0_note"):
+            runtime = load_workflow(workflow).steps[0].runtime
+            with (
+                self.subTest(runtime=runtime.name),
+                tempfile.TemporaryDirectory() as directory,
+                patch("platform.system", return_value="Linux"),
+                patch("platform.machine", return_value="aarch64"),
+                patch(
+                    "scribnic.downloads.download_file", side_effect=InterruptedError
+                ) as download,
+            ):
+                with self.assertRaises(InterruptedError):
+                    prepare_binary(runtime, Path(directory), True)
+                self.assertTrue(
+                    download.call_args.args[0].endswith("bin-ubuntu-arm64.tar.gz")
+                )
 
 
 if __name__ == "__main__":

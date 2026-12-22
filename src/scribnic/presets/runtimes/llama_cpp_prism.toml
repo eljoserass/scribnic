@@ -15,6 +15,11 @@ url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-7
 sha256 = "bff69881bdb2b09dcbf5e99a1cb532b2a6821c6dc42d33ac53b2fa2cd3e6f214"
 binary = "llama-prism-b10787-73bfe6c/llama-server"
 
+[assets.linux-arm64]
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-ubuntu-arm64.tar.gz"
+sha256 = "50171efa3706c4765e1948ccab840f7add207d9044c0978f9248c54054a01207"
+binary = "llama-prism-b10787-73bfe6c/llama-server"
+
 [assets.darwin-arm64]
 url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-macos-arm64.tar.gz"
 sha256 = "59230b0d3e90715095a3f1b9a42bb6723308e7cf3d2d3ef562f49213e95fcfc1"

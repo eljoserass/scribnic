@@ -207,6 +207,11 @@ SCRIBNIC_MOSS_BASE_URL=http://127.0.0.1:8000/v1 \
 | Linux x86_64 (WSL2), CPU only | 11 GiB memory | The bundled workflows, except the full MOSS checkpoints and the SGLang service |
 | Linux, macOS, Windows (CI) | GitHub-hosted runners | Unit tests with fakes, Python 3.12 and 3.14 |
 
+Linux ARM64 assets are configured for every native engine. Both llama-server builds
+have generated text under QEMU emulation, but no full workflow has run on ARM
+hardware yet. They need glibc 2.38 or newer (Ubuntu 24.04, Debian 13); on an older
+system, build llama-server there and set `runtime_settings.binary` to its path.
+
 Windows assets are configured but have had no full run. On the Mac, llama-server
 sees the Metal device, but Scribnic does not yet log where it offloads layers
 ([#39](https://github.com/eljoserass/scribnic/issues/39)). Clinical quality is

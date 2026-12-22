@@ -11,6 +11,13 @@ see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Bug fixes
+
+- Linux ARM64: `llama_cpp` and `llama_cpp_prism` now install their pinned ARM64
+  builds, so the Bonsai, Qwen, and LFM3 workflows no longer stop with "No packaged
+  runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). They
+  use the CPU only.
+
 ## [0.1.0] - 2026-11-24
 
 First tagged release. It summarizes development from 2026-09-25 to 2026-11-24.
