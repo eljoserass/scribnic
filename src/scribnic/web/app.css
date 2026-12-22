@@ -12,6 +12,7 @@
   --action: #0b4f6c;
   --on-action: #ffffff;
   --focus: #0a63c9;
+  --ready: #1b7a3d;
   --recording: #b3131b;
   --on-recording: #ffffff;
   --notice: #dfe8eb;
@@ -31,6 +32,7 @@
     --action: #86cbe6;
     --on-action: #06222e;
     --focus: #8ec5ff;
+    --ready: #5fcf86;
     --recording: #c3222b;
     --on-recording: #ffffff;
     --notice: #233239;
@@ -213,9 +215,13 @@ header {
   border-radius: 50%;
 }
 
-.box-state[data-state="ready"]::before,
 .box-state[data-state="busy"]::before {
   background: currentcolor;
+}
+
+.box-state[data-state="ready"]::before {
+  border-color: var(--ready);
+  background: var(--ready);
 }
 
 .reminder {
