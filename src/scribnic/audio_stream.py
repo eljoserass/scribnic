@@ -17,14 +17,27 @@ CHUNK_FRAMES = 3200
 
 @dataclass(frozen=True)
 class TranscriptUpdate:
-    """A replaceable transcript snapshot; final means the input has finished."""
+    """A replaceable transcript snapshot; final means the input has finished.
+
+    `settled` counts the leading characters that later snapshots of the same
+    recording keep unchanged. It is None when the backend cannot tell.
+    """
 
     text: str
     audio_seconds: float
     final: bool = False
+    settled: int | None = None
 
 
 UpdateCallback = Callable[[TranscriptUpdate], None]
+
+
+class SnapshotCallback(Protocol):
+    """How a recognizer reports text; `PCMRecording.notify` adds the audio time."""
+
+    def __call__(self, text: str, *, settled: int | None = None) -> None:
+        """Receive the whole transcript so far and how much of it is settled."""
+        ...
 
 
 def wav_chunks(path: Path, *, realtime: bool = False) -> Iterator[bytes]:
@@ -140,9 +153,16 @@ class PCMRecording:
                 self._sha256 = hashlib.file_digest(audio, "sha256").hexdigest()
         return AudioFile(self.path, SAMPLE_RATE, self.duration, self._sha256)
 
-    def notify(self, text: str, *, final: bool = False) -> None:
+    def notify(
+        self, text: str, *, final: bool = False, settled: int | None = None
+    ) -> None:
         """Deliver a transcript snapshot without owning any terminal presentation."""
         if self.on_update is not None:
             self.on_update(
-                TranscriptUpdate(text, audio_seconds=self.duration, final=final)
+                TranscriptUpdate(
+                    text,
+                    audio_seconds=self.duration,
+                    final=final,
+                    settled=len(text) if final else settled,
+                )
             )

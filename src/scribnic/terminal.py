@@ -6,6 +6,7 @@ from time import monotonic
 from typing import TextIO
 
 from rich.console import Console, RenderableType
+from rich.live import Live
 from rich.panel import Panel
 from rich.progress import BarColumn, Progress, ProgressColumn, Task, TextColumn
 from rich.spinner import Spinner
@@ -13,6 +14,10 @@ from rich.table import Table
 from rich.text import Text
 
 from .artifacts import RunResult
+from .audio_stream import TranscriptUpdate
+from .keyboard import EnterKey
+from .microphone import Microphone
+from .recording_screen import RecordingScreen
 from .reporting import print_result, timestamp
 from .telemetry.progress import ProgressEvent, observe_progress
 
@@ -73,13 +78,28 @@ class _ConsoleLogs(logging.Handler):
         """Own a presentation handler for the duration of one CLI invocation."""
         super().__init__(logging.INFO if verbose else logging.WARNING)
         self.console = console
+        self._held: list[Text] | None = None
+
+    def hold(self) -> None:
+        """Keep messages while a full screen would cover them."""
+        self._held = []
+
+    def release(self) -> None:
+        """Print the messages held since `hold` and return to printing at once."""
+        held, self._held = self._held or [], None
+        for message in held:
+            self.console.print(message)
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print literal messages safely, including paths or bracketed identifiers."""
         style = "yellow" if record.levelno == logging.WARNING else "dim"
         if record.levelno >= logging.ERROR:
             style = "red"
-        self.console.print(Text(record.getMessage(), style=style))
+        message = Text(record.getMessage(), style=style)
+        if self._held is not None:
+            self._held.append(message)
+        else:
+            self.console.print(message)
 
 
 class TerminalView:
@@ -88,11 +108,15 @@ class TerminalView:
     def __init__(self, stream: TextIO, *, verbose: bool = False) -> None:
         """Use a live display only for a TTY; otherwise emit stable phase lines."""
         self.console = Console(file=stream, highlight=False)
-        self.verbose = verbose
+        self._logs = _ConsoleLogs(self.console, verbose=verbose)
         self._cleanup = ExitStack()
         self._tasks: dict[str, int] = {}
         self._started: dict[str, float] = {}
-        self._progress = Progress(
+        self._progress = self._new_progress()
+
+    def _new_progress(self) -> Progress:
+        """Create an empty phase display on this view's console, without starting it."""
+        return Progress(
             _StatusColumn(),
             TextColumn("{task.description}", markup=False),
             _BytesBar(bar_width=16),
@@ -106,13 +130,13 @@ class TerminalView:
 
     def __enter__(self) -> "TerminalView":
         """Start presentation and attach the observer only to this calling context."""
-        self._cleanup.enter_context(self._progress)
+        self._progress.start()
+        self._cleanup.callback(lambda: self._progress.stop())
         self._cleanup.enter_context(observe_progress(self.update))
-        handler = _ConsoleLogs(self.console, verbose=self.verbose)
         logger = logging.getLogger("scribnic")
-        logger.addHandler(handler)
-        self._cleanup.callback(handler.close)
-        self._cleanup.callback(logger.removeHandler, handler)
+        logger.addHandler(self._logs)
+        self._cleanup.callback(self._logs.close)
+        self._cleanup.callback(logger.removeHandler, self._logs)
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -145,6 +169,17 @@ class TerminalView:
         if not self.console.is_terminal:
             self._plain_event(event, description)
 
+    def pause(self) -> None:
+        """Leave finished phases printed and free the terminal for another display."""
+        self._logs.hold()
+        self._progress.stop()
+        self._progress = self._new_progress()
+
+    def resume(self) -> None:
+        """Show the phases started since `pause`, and print the messages held."""
+        self._logs.release()
+        self._progress.start()
+
     def _plain_event(self, event: ProgressEvent, description: str) -> None:
         """Write only phase boundaries to redirected output, never animation frames."""
         if event.state == "update":
@@ -167,6 +202,75 @@ class TerminalView:
             table.add_row(Text(step.name), f"{step.elapsed_seconds:.2f} s")
         table.add_row(Text("Total", style="bold"), f"{result.elapsed_seconds:.2f} s")
         self.console.print(table)
+
+
+class RecordingView:
+    """Show one recording and end it on Enter, then return to the phase display.
+
+    Entering changes nothing: `begin` takes the terminal once the microphone is
+    capturing, and the final transcript or leaving the context gives it back. A
+    separate screen keeps every frame whole when the terminal is resized.
+    """
+
+    def __init__(self, view: TerminalView) -> None:
+        """Borrow the active terminal view, which must outlive the recording."""
+        self.view = view
+        self.screen: RecordingScreen | None = None
+        self._cleanup = ExitStack()
+
+    def __enter__(self) -> "RecordingView":
+        """Prepare to receive `begin` from the application layer."""
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        """Restore the terminal on every exit path."""
+        self._cleanup.close()
+
+    def begin(self, microphone: Microphone) -> None:
+        """Show the recording and listen for Enter, which stops the microphone."""
+        console = self.view.console
+        self.screen = RecordingScreen(microphone)
+        enter = EnterKey(lambda: self._finish(microphone))
+        if console.is_dumb_terminal:
+            self._cleanup.enter_context(enter)
+            console.print(
+                f"Recording from {microphone.name}. Enter finish, Ctrl+C cancel.",
+                markup=False,
+            )
+        else:
+            self.view.pause()
+            self._cleanup.callback(self.view.resume)
+            self._cleanup.callback(self._print_recorded, microphone)
+            self._cleanup.enter_context(enter)
+            self._cleanup.enter_context(
+                Live(
+                    self.screen,
+                    console=console,
+                    screen=True,
+                    refresh_per_second=8,
+                    redirect_stdout=False,
+                    redirect_stderr=False,
+                )
+            )
+
+    def update(self, update: TranscriptUpdate) -> None:
+        """Show a newer transcript, or close the screen after the final one."""
+        self.screen.update(update)
+        if update.final:
+            self._cleanup.close()
+
+    def _finish(self, microphone: Microphone) -> None:
+        """End the input; the screen shows the remaining work until it is done."""
+        self.screen.finishing = True
+        microphone.stop()
+
+    def _print_recorded(self, microphone: Microphone) -> None:
+        """Leave one line about the recording among the finished phases."""
+        elapsed = timestamp(microphone.captured_seconds)
+        mark, style = ("✓", "green") if self.screen.finishing else ("■", "yellow")
+        self.view.console.print(
+            Text.assemble((mark, style), f" Recorded {elapsed} · {microphone.name}")
+        )
 
 
 def present_result(result: RunResult, stream: TextIO) -> None:

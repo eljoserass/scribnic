@@ -204,9 +204,9 @@ class Microphone:
 
     Entering opens the device and returns once audio is arriving. The audio thread
     fills a queue bounded by `MAX_QUEUED_BYTES`, so a slow consumer does not lose
-    audio. A disconnection, a stall, or a full queue raises `MicrophoneError` from
-    the iterator, and `drain` still returns what had been captured. One instance
-    makes one recording.
+    audio. A disconnection, a stall, a full queue, or a recording that was silent
+    from start to end raises `MicrophoneError` from the iterator, and `drain` still
+    returns what had been captured. One instance makes one recording.
 
     Attributes:
         name: Human-readable device name, available once open.
@@ -225,6 +225,7 @@ class Microphone:
         self._queue: deque[bytes] = deque()
         self._queued_bytes = 0
         self._captured_bytes = 0
+        self._heard = False
         self._first_audio = 0.0
         self._last_audio = 0.0
         self._error: str | None = None
@@ -316,6 +317,7 @@ class Microphone:
                 self._last_audio = monotonic()
                 self._first_audio = self._first_audio or self._last_audio
                 self.level = level
+                self._heard = self._heard or level > 0
             self._condition.notify_all()
 
     def _stopped(self) -> None:
@@ -329,7 +331,9 @@ class Microphone:
         """Yield captured blocks in order until `stop`, waiting for new audio.
 
         Raises:
-            MicrophoneError: On disconnection, stall, or a full queue.
+            MicrophoneError: On disconnection, stall, or a full queue, and at the
+                end when every block was below -60 dBFS. Speech is far louder, and
+                models invent text and notes from the silence of a muted microphone.
         """
         while (chunk := self._next()) is not None:
             yield chunk
@@ -342,6 +346,12 @@ class Microphone:
                     raise MicrophoneError(self._error)
                 if self._queue:
                     return self._pop()
+                if self._ended and not self._heard:
+                    self._error = (
+                        f"{self.name!r} recorded only silence. Check that it is not "
+                        "muted and that this application may use it."
+                    )
+                    continue
                 if self._ended:
                     return None
                 if monotonic() - self._last_audio > STALL_SECONDS:

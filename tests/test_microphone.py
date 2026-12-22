@@ -175,12 +175,20 @@ class MicrophoneTests(unittest.TestCase):
                 input_devices()
 
     def test_real_library_captures_from_its_silent_backend(self) -> None:
-        """Check the library calls on every platform without audio hardware."""
+        """Check the library calls on every platform without audio hardware.
+
+        Its silence is what a muted microphone delivers: all of it is read, and the
+        recording then fails instead of becoming an invented note.
+        """
         with patch.object(microphone, "_BACKENDS", ("NULL",)):
             self.assertTrue(input_devices())
             with Microphone() as source:
                 threading.Timer(0.3, source.stop).start()
-                pcm = b"".join(source)
+                blocks = []
+                with self.assertRaisesRegex(MicrophoneError, "only silence"):
+                    for block in source:
+                        blocks.append(block)
+        pcm = b"".join(blocks)
         self.assertGreater(len(pcm), 3200)
         self.assertFalse(any(pcm))
         self.assertEqual(len(pcm) / 32000, source.captured_seconds)
