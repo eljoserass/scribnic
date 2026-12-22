@@ -37,6 +37,17 @@ see [docs/releasing.md](docs/releasing.md).
 
 ### Bug fixes
 
+- A recording in which nobody speaks no longer becomes a note. Whisper answered
+  silence with `[Música]` and the note model invented a patient. The run now raises
+  the new `NoSpeechError`, a `WorkflowRunError`, before the note model is called and
+  keeps the audio and the transcript. Direct audio-to-note workflows are not covered.
+- All bundled Whisper presets detect speech first. This changes the transcripts of
+  `whisper_bonsai` and `whisper_bonsai_streaming`; `whisper_bonsai_vad` is now the
+  same as `whisper_bonsai`. Run `scribnic setup` again before using `--offline`.
+  Custom workflows that send Whisper presets to an external server need a VAD model
+  there, or `vad = false`.
+- Labels for music, applause, and silence are dropped from transcripts.
+- Windowed Whisper keeps words that only one of two overlapping windows recognized.
 - Linux ARM64: `llama_cpp` and `llama_cpp_prism` now install their pinned ARM64
   builds, so the Bonsai, Qwen, and LFM3 workflows no longer stop with "No packaged
   runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). On an
