@@ -1,5 +1,9 @@
 # Speech presets
 
+`nemotron_bonsai_streaming` is the default for recordings. It runs on transcribe.cpp
+v0.6 (`transcribe_cpp`), inside Scribnic, and is explained with its measurements in
+[incremental audio](streaming.md#pieces-cut-at-pauses).
+
 Whisper and Parakeet presets run on the existing runtimes through
 `openai_transcription`: whisper.cpp v1.9.5 (`whisper_cpp`) and NeMo-Speech.cpp
 v0.2.0 (`nemo_cpp`). Notes use Bonsai 2 2B PQ2_0 on the Prism llama-server. For the
@@ -19,6 +23,7 @@ beam 5, and timestamps. Sizes are weight files in decimal units, not inference R
 | Whisper large-v3-turbo Q8_0 | 809M | 874 MB | `whisper_turbo_q8_0_bonsai` |
 | Whisper large-v3 Q5_0 | 1,550M | 1.081 GB | `whisper_large_v3_q5_0_bonsai` |
 | Parakeet TDT 0.6B v3 Q8_0 | 600M | 714 MB | `parakeet_v3_q8_0_bonsai` |
+| Nemotron Labs Unified 0.6B Q8_0 | 600M | 740 MB | `nemotron_bonsai_streaming` |
 | Parakeet v3 + Nemotron 3 Diarization Q8_0 | ASR + diarizer | 714 MB + companion | `parakeet_v3_q8_0_diarized_bonsai` |
 
 `whisper_bonsai`, `whisper_bonsai_vad`, `whisper_bonsai_streaming`, and

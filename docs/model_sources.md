@@ -24,9 +24,14 @@ when the backend supports it, or leave the variant out. Never substitute another
 conversion silently. Adding a new organization requires reviewing its identity,
 relationship to the model, files, license, and runtime.
 
-Handy weights and the transcribe.cpp runtime are out of scope. Parakeet Ultra and
-Redux would come in a separate branch using Photon and Moondream's original
-weights; native preset additions stay separate from those integrations.
+A second exception, reviewed on 2026-12-22: weights converted by
+[`handy-computer`](https://huggingface.co/handy-computer), the organization that
+writes transcribe.cpp. That engine reads its own GGUF layout, so the model author's
+files do not work with it. Each conversion names NVIDIA's original model, and presets
+pin its revision and checksum. It covers models for that runtime only.
+
+Parakeet Ultra and Redux would come in a separate branch using Photon and Moondream's
+original weights; native preset additions stay separate from those integrations.
 
 ## Catalog
 
@@ -36,6 +41,7 @@ weights; native preset additions stay separate from those integrations.
 | Bonsai 2 2B / 4B, PQ2_0 | [Prism ML](https://huggingface.co/prism-ml) | Author's weights |
 | LFM3-1.7B and LFM3-Audio-2B, including QAD and mmproj | [LiquidAI](https://huggingface.co/LiquidAI) | Author's weights |
 | Nemotron 3.5 ASR, Nemotron 3 Diarization, Parakeet TDT v3, Q8_0 | [NVIDIA](https://huggingface.co/nvidia) | Author's weights |
+| Nemotron Labs Unified ASR 0.6B, Q8_0 | [handy-computer](https://huggingface.co/handy-computer) | Runtime organization; trained by NVIDIA, OpenMDW-1.1 |
 | Whisper tiny, base, small, medium, turbo Q8_0; large-v3 Q5_0 | Official whisper.cpp repository | Approved runtime-distribution exception; see [speech presets](asr_presets.md) |
 | Silero VAD for whisper.cpp | [ggml-org/whisper-vad](https://huggingface.co/ggml-org/whisper-vad) | Runtime organization |
 | MOSS-Transcribe-Diarize, MOSS-Audio-4B-Thinking | [OpenMOSS-Team](https://huggingface.co/OpenMOSS-Team) | Original BF16 checkpoints; no third-party quant |
