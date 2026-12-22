@@ -293,7 +293,7 @@ def prepare_model(
         with phase("Prepare model", detail=model.name):
             extra = str(runtime.settings.get("python_extra", "moss"))
             return _prepare_snapshot(model, download, extra=extra)
-    if runtime.engine not in {"llama_cpp", "whisper_cpp", "nemo_cpp"}:
+    if runtime.engine not in {"llama_cpp", "whisper_cpp", "nemo_cpp", "transcribe_cpp"}:
         return None
     if not all((model.repository, model.revision, model.filename, model.sha256)):
         raise ValueError(f"Model {model.name} needs a pinned file and checksum.")

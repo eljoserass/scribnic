@@ -20,7 +20,7 @@ from .telemetry.progress import phase
 from .workflow import open_workflow
 
 # Used when a recording names no workflow; it must declare a streaming audio step.
-RECORDING_WORKFLOW = "whisper_bonsai_streaming"
+RECORDING_WORKFLOW = "nemotron_bonsai_streaming"
 
 
 def _empty_directory(directory: str | Path) -> Path:

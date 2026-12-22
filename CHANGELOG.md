@@ -30,7 +30,13 @@ see [docs/releasing.md](docs/releasing.md).
 - `scribnic run` without an input file records from the microphone and shows the
   transcript live. Enter finishes and writes the note; Ctrl+C cancels and keeps the
   recording. `--device` selects an input, `scribnic devices` lists them, and
-  `--workflow` defaults to `whisper_bonsai_streaming` when recording.
+  `--workflow` defaults to `nemotron_bonsai_streaming` when recording.
+- Speech with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
+  inside Scribnic and without a server, in the new `nemotron_bonsai_streaming`. It is
+  the default for recordings. On seven synthetic Spanish recordings it made 2.9% word
+  errors against 8.0% with Whisper, and it is faster on an RK3588. It adds the
+  `transcribe-cpp` package (about 20 MB) and a model of 740 MB. See
+  [docs/streaming.md](docs/streaming.md#pieces-cut-at-pauses).
 - Python API: `Microphone`, `input_devices`, and `application.record`.
   `TranscriptUpdate.settled` says how much of a live transcript will not change.
 - A recording that is silent from start to end fails instead of producing a note.

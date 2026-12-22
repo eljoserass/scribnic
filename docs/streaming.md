@@ -9,6 +9,7 @@ or WebSockets.
 | --- | --- | --- |
 | `nvidia_cpp_streaming` | Cache-aware ASR + diarization | PCM over the native WebSocket |
 | `nvidia_cpp_asr_streaming` | Same ASR without the diarizer | PCM over the native WebSocket |
+| `nemotron_bonsai_streaming` | Pieces cut at pauses, each recognized once | None: runs inside Scribnic |
 | `whisper_bonsai_streaming` | Overlapping windows, encoder recomputed | Small WAV files over HTTP |
 | `lfm3_audio_note` | Causal encoder and incremental prefill; direct note | PCM over the llama-server WebSocket |
 
@@ -19,17 +20,17 @@ transcript updates; see [LFM3-Audio](lfm3.md).
 
 ```bash
 # Consume the file as fast as inference allows.
-uv run scribnic run consultation.wav --workflow whisper_bonsai_streaming
+uv run scribnic run consultation.wav --workflow nemotron_bonsai_streaming
 uv run --extra streaming scribnic run consultation.wav --workflow nvidia_cpp_streaming
 
 # Simulate audio arriving during a consultation, through the same pipeline.
-uv run scribnic run consultation.wav --workflow whisper_bonsai_streaming --realtime
+uv run scribnic run consultation.wav --workflow nemotron_bonsai_streaming --realtime
 ```
 
 ## Record from the microphone
 
 ```bash
-uv run scribnic run                  # Default microphone, whisper_bonsai_streaming.
+uv run scribnic run                  # Default microphone, nemotron_bonsai_streaming.
 uv run scribnic devices              # List the inputs.
 uv run scribnic run --device "USB"   # A number, a name, or part of a name.
 ```
@@ -40,8 +41,9 @@ the note is written. **Ctrl+C** cancels with exit code 130. Both keep everything
 captured in `runtime/recording-*.wav`, and a cancelled run prints the command that
 turns that file into a note.
 
-The newest words are dimmer because the next window may revise them. With
-`whisper_bonsai_streaming` the first text takes about ten seconds. The screen warns
+Text appears at the speaker's pauses, every 4 to 10 seconds, and does not change
+afterwards. With `whisper_bonsai_streaming` the newest words are dimmer because the
+next window may revise them. The screen warns
 when the microphone seems muted, or when more than five seconds of audio wait for
 transcription. Recording needs an interactive terminal; scripts pass a file or use
 the Python API.
@@ -55,7 +57,7 @@ silence.
 ```python
 from scribnic import Microphone, open_workflow
 
-with open_workflow("whisper_bonsai_streaming") as session:
+with open_workflow("nemotron_bonsai_streaming") as session:
     session.start(output="transcript")  # Load speech before opening the device.
     with Microphone() as microphone:  # Another thread calls microphone.stop().
         result = session.run_stream(microphone, output_dir="runs/visit")
@@ -85,7 +87,7 @@ that a run that ends early still saves what was captured.
 from pathlib import Path
 from scribnic import open_workflow, wav_chunks
 
-with open_workflow("whisper_bonsai_streaming") as session:
+with open_workflow("nemotron_bonsai_streaming") as session:
     session.start(output="transcript")  # Load speech before opening the device.
     result = session.run_stream(
         wav_chunks(Path("consultation.wav"), realtime=True),
@@ -115,6 +117,38 @@ The run saves `runtime/recording-*.wav`, records it as an `AudioFile` with durat
 and hash, and reuses the usual storage, reports, CPU/RSS sampling, and spans. Audio
 already received is kept if the run is interrupted. Without `output_dir`, the
 recording goes to the diagnostics cache.
+
+## Pieces cut at pauses
+
+`nemotron_bonsai_streaming` uses [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
+which runs inside Scribnic: there is no server, port, or upload. Its model is more
+accurate with whole sentences than word by word, so the recording is cut where nobody
+speaks. A piece ends at the first pause of 400 ms after `min_piece_seconds` (4). If
+nobody pauses, it ends at the quietest moment before `max_piece_seconds` (10), which
+may fall inside a word. Pieces do not overlap and none is recognized twice. Files go
+through the same steps.
+
+Word errors on seven synthetic Spanish recordings of 1.5 to 5 minutes, 2,699 words,
+with numbers written the same way on both sides:
+
+| | Word errors | Speed on the RK3588 |
+| --- | ---: | ---: |
+| Whisper small, 10 s windows (`whisper_bonsai_streaming`) | 8.0% | 2.4× real time |
+| Nemotron 3.5 ASR 0.6B, word by word | 5.6% | (3.3×) |
+| Nemotron Labs Unified 0.6B, pieces of 4 to 10 s (the preset) | 2.9% | 3.8× (4.1×) |
+| The same, pieces of 8 to 20 s | 2.6% | (4.1×) |
+| The same, whole file | 2.1% | not measured |
+
+Speeds in brackets are of the engine alone; the others, of a file sent to
+`scribnic serve`. None of 32 clips without speech gave text. The voices are synthetic and clear: real
+consultations, with noise and people talking over each other, still need measuring.
+
+The model's own word-by-word mode reached 0.6× on that board, too slow to follow
+speech. The board's Mali graphics chip ran out of memory with this model, so the preset
+uses the CPU; `runtime_settings.device = "auto"` lets a computer use its graphics card.
+
+A crash in the engine would end Scribnic too, since they share a process. A cancelled
+recording ends when the piece in progress does, about 2.5 s at most on that board.
 
 ## Whisper windows
 

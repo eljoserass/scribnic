@@ -111,7 +111,7 @@ uv run scribnic run consultation.wav --workflow whisper_bonsai
 ```
 
 Without an input file, `run` loads the speech model, opens the microphone, and shows
-the transcript while you speak. It uses `whisper_bonsai_streaming` unless
+the transcript while you speak. It uses `nemotron_bonsai_streaming` unless
 `--workflow` names another streaming workflow. `scribnic devices` lists the inputs
 for `--device`. Recognition is set to Spanish. See
 [recording](docs/streaming.md#record-from-the-microphone).
@@ -153,6 +153,7 @@ after any speech model: change the `note` step's `model` and `runtime`.
 | Family | Presets | Runtime · engine | Workflows | Extra |
 | --- | --- | --- | --- | --- |
 | Whisper (`whisper/`) | tiny, base, small, medium, large-v3-turbo Q8_0; large-v3 Q5_0 | `whisper_cpp` · whisper-server | `whisper_bonsai` (small), `whisper_bonsai_vad`, `whisper_bonsai_streaming`, `whisper_<size>_<quant>_bonsai`, `whisper_qwen35_08b_q8_0` | — |
+| NVIDIA on transcribe.cpp (`nvidia/`) | Nemotron Labs Unified ASR 0.6B Q8_0 | `transcribe_cpp` · in-process transcribe.cpp | `nemotron_bonsai_streaming` (default for recordings) | — |
 | NVIDIA (`nvidia/`) | Nemotron 3.5 ASR streaming 0.6B Q8_0, Parakeet TDT 0.6B v3 Q8_0, optional Nemotron 3 Diarization Q8_0 | `nemo_cpp` · nemo-speech | `nvidia_cpp_offline`, `nvidia_cpp_streaming`, `nvidia_cpp_asr_offline`, `nvidia_cpp_asr_streaming`, `parakeet_v3_q8_0_bonsai`, `parakeet_v3_q8_0_diarized_bonsai` | `[streaming]` for streaming |
 | MOSS (`moss/`) | MOSS-Transcribe-Diarize BF16 | `transformers` · in-process Torch; `sglang_omni_endpoint` · external | `moss_bonsai`, `moss_bonsai_http` (note on an external endpoint), `moss_bonsai_sglang` | `[moss]` in process |
 
@@ -197,8 +198,8 @@ propose a model, open a feature request with its source, format, and license.
 # NVIDIA streaming adds only the small WebSocket client.
 uv run --extra streaming scribnic run consultation.wav --workflow nvidia_cpp_streaming
 
-# Whisper windows over HTTP, replaying the WAV at real-time pace.
-uv run scribnic run consultation.wav --workflow whisper_bonsai_streaming --realtime
+# Pieces cut at pauses, replaying the WAV at real-time pace.
+uv run scribnic run consultation.wav --workflow nemotron_bonsai_streaming --realtime
 
 # Note directly from audio with LFM3; no transcript and no Torch.
 uv run --extra streaming scribnic run consultation.wav --workflow lfm3_audio_note

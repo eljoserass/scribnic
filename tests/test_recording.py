@@ -95,7 +95,7 @@ class RecordTests(unittest.TestCase):
         """Configuration errors must not cost a model load."""
         with tempfile.TemporaryDirectory() as directory, fake_device():
             with patch("scribnic.application.open_workflow") as opened:
-                with self.assertRaisesRegex(ValueError, "whisper_bonsai_streaming"):
+                with self.assertRaisesRegex(ValueError, "nemotron_bonsai_streaming"):
                     record(Microphone(), directory, workflow="whisper_bonsai")
                 with self.assertRaisesRegex(RuntimeError, "is not an input device"):
                     record(Microphone("absent"), directory)

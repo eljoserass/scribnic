@@ -1,0 +1,19 @@
+name = "nemotron_bonsai_streaming"
+inputs = ["audio", "transcript"]
+default_output = "note"
+download_missing = true
+
+[steps.speech]
+backend = "transcribe_cpp"
+model = "nemotron-labs-unified-asr-0.6b.q8_0"
+runtime = "transcribe_cpp"
+
+[steps.note]
+backend = "openai_chat"
+model = "Ternary-Bonsai-2-2B-PQ2_0"
+runtime = "llama_cpp_prism"
+template = "soap_es"
+source = "speech"
+
+[steps.note.model_settings]
+temperature = 0.0

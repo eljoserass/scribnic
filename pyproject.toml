@@ -39,6 +39,7 @@ dependencies = [
     "psutil>=7,<8",
     "typer>=0.27,<0.28",
     "rich>=15,<16",
+    "transcribe-cpp>=0.6,<0.7",
 ]
 
 [project.optional-dependencies]

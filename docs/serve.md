@@ -17,7 +17,7 @@ uv run scribnic serve
 ```text
 Connect to: http://127.0.0.1:8765
 Access code: k7fm-2xqa-9wnd-hs4t
-Loading the models of whisper_bonsai_streaming
+Loading the models of nemotron_bonsai_streaming
 Models loaded. Ready.
 ```
 
@@ -38,19 +38,21 @@ consultation and closes the engines.
 
 ### On a small ARM board
 
-Tested on an RK3588 with Debian 12 and 16 GB, on the CPU. The first setup compiled
-whisper.cpp and llama.cpp; llama.cpp took 6 minutes. It needs a C++ compiler and `uv`
-or CMake.
+Tested on an RK3588 with Debian 12 and 16 GB, on the CPU. The first setup compiles
+llama.cpp, which took 6 minutes and needs a C++ compiler and `uv` or CMake. The speech
+engine comes compiled.
 
-With `whisper_bonsai_streaming` and a synthetic Spanish consultation of 90 s:
+With a synthetic Spanish consultation of 90 s:
 
-| | |
-| --- | --- |
-| Models loaded and ready | 10 s |
-| First text after speech begins, live | 14 s |
-| Transcript complete after "finish", live | 4 s |
-| Note after "finish", live | 39 s |
-| Transcribing the same audio as a file | 38 s |
+| | `nemotron_bonsai_streaming` | `whisper_bonsai_streaming` |
+| --- | --- | --- |
+| First text after speech begins, live | 11 s | 14 s |
+| Transcript complete after "finish", live | 1 s | 4 s |
+| Note after "finish", live | 34 s | 39 s |
+| Transcribing the same audio as a file | 24 s | 38 s |
+
+"Live" replays the audio at the speed of speech, without a microphone. The speech
+model and Scribnic together take 1.2 GB of memory.
 
 The note takes longer the more was said; see
 [#52](https://github.com/eljoserass/scribnic/issues/52).
