@@ -61,6 +61,9 @@ see [docs/releasing.md](docs/releasing.md).
   tokens (was 768), and a 1,800-second request timeout (was 120 for Bonsai and 600 for
   the rest). This takes 0.3 to 0.8 GB more memory. Notes for short transcripts did not
   change in six before-and-after runs.
+- `whisper_bonsai_streaming` encodes 12.8 s per window instead of 30 s, with the new
+  `encoder_context_seconds`. On an RK3588, 90 s of speech took 38 s instead of 76 s.
+  Word errors over five synthetic Spanish recordings, 2,141 words: 8.9 % against 10.5 %.
 - Small models leave out or distort much of a one-hour consultation; see
   [long consultations](docs/note_models.md#long-consultations).
 

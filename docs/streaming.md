@@ -127,6 +127,11 @@ and native timestamps stay in the JSONL log. The last window with new audio is
 always processed. The final transcript groups words into sentences at pauses longer
 than `sentence_gap_seconds` (1 s by default), as with NeMo.
 
+Whisper normally encodes 30 s for every request, most of it padding here.
+`encoder_context_seconds = 12.8` encodes only the window and a margin. It cannot be
+shorter than the window: Whisper drops the audio beyond its context without an error.
+Remove the setting to encode 30 s again. If you raise `window_seconds`, raise it too.
+
 Boundary errors and repetitions still need evaluation. The result is not
 guaranteed to match offline inference, nor to use less compute: the model stays
 loaded but the encoder reprocesses every window. The official `whisper-stream`

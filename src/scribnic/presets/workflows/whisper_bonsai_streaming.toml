@@ -12,6 +12,8 @@ runtime = "whisper_cpp"
 mode = "streaming"
 window_seconds = 10
 overlap_seconds = 2
+# Encode the window and a margin instead of 30 s: half the time on an RK3588.
+encoder_context_seconds = 12.8
 
 [steps.note]
 backend = "openai_chat"

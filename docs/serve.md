@@ -36,6 +36,25 @@ consultation and closes the engines.
 | `--allow-origin` | Exact origin of a page hosted elsewhere, such as `https://scribe.example`. Repeatable. |
 | `--tls-cert`, `--tls-key` | Serve HTTPS with your certificate. |
 
+### On a small ARM board
+
+Tested on an RK3588 with Debian 12 and 16 GB, on the CPU. The first setup compiled
+whisper.cpp and llama.cpp; llama.cpp took 6 minutes. It needs a C++ compiler and `uv`
+or CMake.
+
+With `whisper_bonsai_streaming` and a synthetic Spanish consultation of 90 s:
+
+| | |
+| --- | --- |
+| Models loaded and ready | 10 s |
+| First text after speech begins, live | 14 s |
+| Transcript complete after "finish", live | 4 s |
+| Note after "finish", live | 39 s |
+| Transcribing the same audio as a file | 38 s |
+
+The note takes longer the more was said; see
+[#52](https://github.com/eljoserass/scribnic/issues/52).
+
 ## Connect the clinician's computer
 
 **A direct cable is the simple option.** Join both computers with a network cable or a
