@@ -111,6 +111,10 @@ instructions and up to 2,048 for the note.
 | Bonsai 2 4B | 2.95 GB | 3.77 GB |
 | Qwen3.5-4B Q4_K_M | 4.79 GB | 5.61 GB |
 
+A session can write many notes without growing, because the server's cache of earlier
+prompts is off (`cache-ram = 0`). With that cache on, Bonsai 2B gained 0.29 GB with
+each one-hour consultation.
+
 Memory is reserved at startup, so short consultations pay for it too. To save it,
 set a smaller context in the workflow:
 
