@@ -26,6 +26,7 @@ WHISPER_PARAMETERS = (
     "vad_speech_pad_ms",
     "vad_samples_overlap",
 )
+WHISPER_POSITIONS_PER_SECOND = 50
 
 
 class OpenAITranscription:
@@ -77,6 +78,10 @@ class OpenAITranscription:
             values.update(
                 {key: settings[key] for key in WHISPER_PARAMETERS if key in settings}
             )
+            if "encoder_context_seconds" in settings:
+                values["audio_ctx"] = round(
+                    settings["encoder_context_seconds"] * WHISPER_POSITIONS_PER_SECOND
+                )
         elif self.schema == "nemo_words":
             values = {"diarization": self.diarized}
         else:

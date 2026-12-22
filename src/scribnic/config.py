@@ -238,6 +238,25 @@ def _validate_llama_audio(step: StepConfig) -> None:
         )
 
 
+def _validate_encoder_context(step: StepConfig) -> None:
+    """Require a shortened Whisper encoder context to hold a whole audio window.
+
+    Whisper ignores audio beyond its context without reporting it, so a longer
+    input would lose words silently. Only streaming bounds the length of a request.
+    """
+    settings = step.model.settings
+    seconds = settings["encoder_context_seconds"]
+    label = "encoder_context_seconds"
+    _validate_number(step, label, seconds, integer=False, allow_zero=False)
+    if step.runtime.engine != "whisper_cpp" or settings.get("mode") != "streaming":
+        raise ValueError(f"{step.name}.{label} needs whisper_cpp in streaming mode.")
+    if not settings.get("window_seconds", 10) <= seconds <= 30:
+        raise ValueError(
+            f"{step.name}.{label} must be between window_seconds and 30, or the end "
+            "of each window would be lost."
+        )
+
+
 def _validate_transcription_adapter(step: StepConfig) -> None:
     """Validate speech protocols, streaming geometry and required companion assets."""
     engine = step.runtime.engine
@@ -259,6 +278,8 @@ def _validate_transcription_adapter(step: StepConfig) -> None:
         raise ValueError(
             "Streaming input requires NeMo WebSocket or Whisper HTTP windows."
         )
+    if "encoder_context_seconds" in step.model.settings:
+        _validate_encoder_context(step)
     if mode == "streaming" and response == "whisper_segments":
         if step.model.settings.get("word_timestamps") is False:
             raise ValueError(

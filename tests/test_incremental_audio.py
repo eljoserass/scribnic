@@ -7,6 +7,7 @@ import threading
 import unittest
 import wave
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 from scribnic import Note, Transcript, open_workflow, wav_chunks
@@ -18,7 +19,7 @@ from scribnic.backends.whisper_windowed import (
     _merge,
     transcribe_windows,
 )
-from scribnic.config import StepConfig, load_workflow
+from scribnic.config import StepConfig, load_workflow, validate_settings
 from scribnic.downloads import PreparedStep
 
 
@@ -130,6 +131,37 @@ class WindowTests(unittest.TestCase):
         self.assertIsInstance(transcript, Transcript)
         self.assertEqual(transcript.text, "Me duele la cabeza.\nDesde ayer.")
         self.assertEqual(transcript.segments[1].start, 3.0)
+
+    def test_shorter_encoder_context_must_hold_the_window(self) -> None:
+        """Whisper drops audio beyond its context in silence, so reject that early."""
+        step = load_workflow("whisper_bonsai_streaming").steps[0]
+
+        def configured(**settings: object) -> StepConfig:
+            """Return the speech step with some model settings replaced."""
+            settings = step.model.settings | settings
+            return replace(step, model=replace(step.model, settings=settings))
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "model.bin").write_bytes(b"fake weights")
+            (root / "whisper-server").write_bytes(b"fake runtime")
+            prepared = PreparedStep(root, root / "model.bin", root / "whisper-server")
+            accepted = configured(encoder_context_seconds=12.8)
+            validate_settings(accepted)
+            parameters = OpenAITranscription(accepted, prepared)._parameters()
+        self.assertEqual(parameters["audio_ctx"], "640")
+        rejected = (
+            configured(encoder_context_seconds=9.9),
+            configured(encoder_context_seconds=31),
+            configured(encoder_context_seconds=12.8, window_seconds=15),
+            configured(encoder_context_seconds=12.8, mode="offline"),
+        )
+        for case in rejected:
+            with (
+                self.subTest(settings=case.model.settings),
+                self.assertRaisesRegex(ValueError, "encoder_context_seconds"),
+            ):
+                validate_settings(case)
 
     def test_invalid_geometry_fails_without_consuming_audio(self) -> None:
         """Overlaps must permit forward progress and useful recognition windows."""
