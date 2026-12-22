@@ -67,6 +67,7 @@ const es = {
   },
 
   list: {
+    start: "Nueva consulta",
     title: "Consultas de hoy",
     record: "Grabar",
     recordHelp: "Graba el micrófono del box, no el de este ordenador.",

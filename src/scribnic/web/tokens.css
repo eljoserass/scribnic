@@ -1,0 +1,56 @@
+/* Every colour, size, and shape of the interface. docs/web_design.md says why.
+   Components read these names, so a page that embeds them defines them once. */
+
+:root {
+  --ground: #eef1f4;
+  --sheet: #ffffff;
+  --ink: #12181f;
+  --on-ink: #ffffff;
+  --quiet: #55616d;
+  --line: #d8dfe5;
+  --fill: #e1e7ec;
+  --field-line: #7b8894;
+
+  /* Only for "the box is listening". */
+  --live: #d23a22;
+  --on-live: #ffffff;
+  --live-faint: #f3c3ba;
+
+  --ready: #1b7a3d;
+  --problem: #fff0c4;
+  --on-problem: #3a2a00;
+  --danger: #a1151b;
+  --focus: #1c67d8;
+
+  --font: system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  --small: 0.875rem;
+  --large: 1.25rem;
+  --title: 1.625rem;
+
+  --round: 999px;
+  --corner: 1rem;
+  --corner-small: 0.625rem;
+  --lift: 0 1px 2px rgb(18 24 31 / 6%), 0 12px 32px -16px rgb(18 24 31 / 18%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0e1317;
+    --sheet: #182027;
+    --ink: #e9eef2;
+    --on-ink: #12181f;
+    --quiet: #a0adb8;
+    --line: #2c3740;
+    --fill: #26313a;
+    --field-line: #7b8894;
+    --live: #ff7159;
+    --on-live: #2b0800;
+    --live-faint: #5c2a20;
+    --ready: #5fcf86;
+    --problem: #453500;
+    --on-problem: #ffe9ae;
+    --danger: #ff9d98;
+    --focus: #8ec5ff;
+    --lift: none;
+  }
+}

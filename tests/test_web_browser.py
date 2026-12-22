@@ -121,7 +121,8 @@ class BrowserTests(unittest.TestCase):
         expect(self.lines()).not_to_have_count(0)
         self.assertRegex(self.page.title(), r"^Grabando \d\d:\d\d$")
         self.button("Terminar").click()
-        expect(self.page.get_by_text("Redactando la nota")).to_be_visible()
+        writing = self.page.get_by_role("main").get_by_text("Redactando la nota")
+        expect(writing).to_be_visible()
         expect(self.note()).to_have_value(NOTE)
         self.assertEqual(self.page.title(), "Scribnic")
 
@@ -218,7 +219,6 @@ class BrowserTests(unittest.TestCase):
         expect(self.lines()).not_to_have_count(0)
         self.page.get_by_role("link", name="Conexión").click()
         self.button("Olvidar dirección y código").click()
-        self.page.get_by_role("link", name="Volver a las consultas").click()
         self.page.get_by_role("link", name="Grabando").first.click()
         expect(self.page.get_by_text("no está conectada a él")).to_be_visible()
         self.button("Borrar de aquí").click()
@@ -253,9 +253,14 @@ class BrowserTests(unittest.TestCase):
         expect(self.lines().first).to_have_text(HOSTILE_LINE)
         self.button("Firmar nota").click()
         expect(self.page.locator(".signed-text")).to_contain_text(HOSTILE_LINE)
-        self.page.get_by_role("link", name="Todas las consultas").click()
         expect(self.page.locator(".rows .words")).to_contain_text("<img src=x")
-        self.assertEqual(self.page.locator("img, #app script").count(), 0)
+        self.assertEqual(
+            self.page.locator(
+                "scribnic-transcript img, scribnic-note img, "
+                "scribnic-consultations img, #app script"
+            ).count(),
+            0,
+        )
         self.assertFalse(self.page.evaluate("'pwned' in window"))
 
     def test_failed_note_leaves_the_transcript(self):
@@ -297,7 +302,7 @@ class BrowserTests(unittest.TestCase):
         box = self.box()
         self.record_until_note(box)
         box.set_offline(True)
-        self.page.get_by_role("link", name="Todas las consultas").click()
+        self.page.get_by_role("link", name="Nueva consulta").click()
         expect(self.page.get_by_text("El box no responde")).to_be_visible()
         self.page.get_by_role("link", name="Por firmar").click()
         self.note().fill("Sin red")
@@ -421,7 +426,9 @@ class BrowserTests(unittest.TestCase):
         for name in ("Grabar", "Terminar", "Firmar nota"):
             expect(self.button(name)).to_be_enabled()
             for _ in range(15):
-                if self.button(name).evaluate("e => e === document.activeElement"):
+                if self.button(name).evaluate(
+                    "e => e === e.getRootNode().activeElement"
+                ):
                     break
                 self.page.keyboard.press("Tab")
             self.page.keyboard.press("Enter")
