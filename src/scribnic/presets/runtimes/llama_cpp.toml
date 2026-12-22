@@ -27,6 +27,7 @@ binary = "llama-b11946/llama-server"
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b11946-bin-ubuntu-arm64.tar.gz"
 sha256 = "ebdcfe9cd381517c14e08e95de6faab2b67f4572e051ca2627d95ff65c1e2d6b"
 binary = "llama-b11946/llama-server"
+min_glibc = "2.38"
 
 [assets.darwin-arm64]
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b11946-bin-macos-arm64.tar.gz"
@@ -37,3 +38,21 @@ binary = "llama-b11946/llama-server"
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b11946-bin-win-cpu-x64.zip"
 sha256 = "8a702bb07c873b133c56eb3acd92a48d7c5c9ad339c6435eddc5185e46e1a043"
 binary = "llama-server.exe"
+
+# The same commit as source, for a Linux older than the archives support.
+# One self-contained binary, optimized for the processor that builds it.
+[assets.linux-source]
+url = "https://codeload.github.com/ggml-org/llama.cpp/tar.gz/8ca4060b7e30e76baaa5670ee1ec1b760b7f8552"
+sha256 = "68f2759b1cd93f352ade2413c1e123199632a348c46414b05f30efc67913f618"
+source_root = "llama.cpp-8ca4060b7e30e76baaa5670ee1ec1b760b7f8552"
+build_target = "llama-server"
+cmake_options = [
+    "-DBUILD_SHARED_LIBS=OFF",
+    "-DLLAMA_BUILD_TESTS=OFF",
+    "-DLLAMA_BUILD_EXAMPLES=OFF",
+    "-DLLAMA_BUILD_APP=OFF",
+    "-DLLAMA_BUILD_UI=OFF",
+    "-DLLAMA_USE_PREBUILT_UI=OFF",
+    "-DLLAMA_OPENSSL=OFF",
+]
+binary = "llama.cpp-8ca4060b7e30e76baaa5670ee1ec1b760b7f8552/build/bin/llama-server"

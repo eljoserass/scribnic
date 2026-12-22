@@ -36,8 +36,9 @@ see [docs/releasing.md](docs/releasing.md).
 
 - Linux ARM64: `llama_cpp` and `llama_cpp_prism` now install their pinned ARM64
   builds, so the Bonsai, Qwen, and LFM3 workflows no longer stop with "No packaged
-  runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). They
-  use the CPU only.
+  runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). On an
+  older Linux, or a processor without a prebuilt archive, `setup` compiles the same
+  pinned commit instead; that needs a C++ compiler. Both use the CPU only.
 
 ### Maintenance
 

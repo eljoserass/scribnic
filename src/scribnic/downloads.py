@@ -15,6 +15,9 @@ from pathlib import Path
 from .config import ModelAsset, ModelConfig, RuntimeConfig, StepConfig
 from .telemetry.progress import ProgressTask, phase
 
+# A small ARM board needs many minutes to compile llama.cpp.
+BUILD_TIMEOUT_SECONDS = 3600
+
 
 def cache_directory() -> Path:
     if os.getenv("SCRIBNIC_CACHE"):
@@ -86,6 +89,51 @@ def platform_key() -> str:
     return f"{platform.system().lower()}-{aliases.get(machine, machine)}"
 
 
+def _libc_too_old(minimum: object) -> bool:
+    """Tell whether this Linux has an older glibc than a prebuilt engine needs.
+
+    Args:
+        minimum: Version such as "2.38", or None when the asset states no need.
+
+    Returns:
+        False when nothing is required or the C library is not a known glibc.
+    """
+    library, version = platform.libc_ver()
+    if minimum is None or library != "glibc":
+        return False
+
+    def parts(text: str) -> tuple[int, ...]:
+        """Compare versions by number, so that 2.4 is older than 2.38."""
+        return tuple(int(part) for part in text.split("."))
+
+    return parts(version) < parts(str(minimum))
+
+
+def _select_asset(runtime: RuntimeConfig) -> dict[str, object]:
+    """Choose the prebuilt engine for this machine, or its source when it cannot run.
+
+    A runtime may declare `<system>-source` next to its prebuilt archives. It is
+    used when no archive matches the processor or the archive needs a newer glibc.
+
+    Raises:
+        ValueError: If this platform has neither a usable archive nor a source.
+    """
+    key = platform_key()
+    asset = runtime.assets.get(key)
+    if asset is not None and not _libc_too_old(asset.get("min_glibc")):
+        return asset
+    source = runtime.assets.get(f"{platform.system().lower()}-source")
+    if source is not None:
+        return source
+    if asset is None:
+        raise ValueError(f"No packaged {runtime.name} runtime for {key}.")
+    raise ValueError(
+        f"The packaged {runtime.name} runtime needs glibc {asset['min_glibc']}; this "
+        f"system has {platform.libc_ver()[1]}. Build it here and set "
+        "runtime_settings.binary to its path."
+    )
+
+
 def _extract_archive(archive: Path, directory: Path) -> None:
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as bundle:
@@ -111,10 +159,7 @@ def prepare_binary(runtime: RuntimeConfig, cache: Path, download: bool) -> Path:
                 "set runtime_settings.binary to its executable path."
             )
         return Path(executable).resolve(strict=True)
-    key = platform_key()
-    if key not in runtime.assets:
-        raise ValueError(f"No packaged {runtime.name} runtime for {key}.")
-    asset = runtime.assets[key]
+    asset = _select_asset(runtime)
     release = str(runtime.settings["release"])
     directory = cache / "runtimes" / runtime.engine.replace("_", "-") / release
     binary = directory / asset["binary"]
@@ -124,19 +169,28 @@ def prepare_binary(runtime: RuntimeConfig, cache: Path, download: bool) -> Path:
     download_file(asset["url"], archive, asset["sha256"], allowed=download)
     with phase("Extract runtime", detail=runtime.name):
         _extract_archive(archive, directory)
-    if runtime.settings.get("build_target"):
+    build = runtime.settings | asset
+    if build.get("build_target"):
         with phase("Build runtime", detail=runtime.name):
-            _build_runtime(runtime, directory, download=download)
+            _build_runtime(build, directory, download=download)
     if not binary.is_file():
         raise ValueError(f"Runtime archive did not contain {asset['binary']}.")
     return binary
 
 
-def _build_runtime(runtime: RuntimeConfig, directory: Path, *, download: bool) -> None:
+def _build_runtime(
+    settings: dict[str, object], directory: Path, *, download: bool
+) -> None:
     """Build a selected native target, keeping tools out of Python client dependencies.
 
     A compiler must be installed. Use a system CMake or uv's isolated pinned CMake
     tool environment. Keep build output in the versioned cache for diagnostics.
+
+    Args:
+        settings: `source_root`, `build_target` and optional `cmake_options`, from
+            the runtime or from the selected source asset.
+        directory: Versioned cache directory holding the extracted source.
+        download: Whether CMake may be fetched when the system has none.
     """
     cmake = shutil.which("cmake")
     if cmake:
@@ -147,7 +201,7 @@ def _build_runtime(runtime: RuntimeConfig, directory: Path, *, download: bool) -
         raise ValueError(
             "Building this runtime needs CMake and a C/C++ compiler. Install them, then repeat scribnic setup."
         )
-    source = directory / str(runtime.settings["source_root"])
+    source = directory / str(settings["source_root"])
     build = source / "build"
     configure = [
         *command,
@@ -156,14 +210,14 @@ def _build_runtime(runtime: RuntimeConfig, directory: Path, *, download: bool) -
         "-B",
         str(build),
         "-DCMAKE_BUILD_TYPE=Release",
-        *runtime.settings.get("cmake_options", []),
+        *settings.get("cmake_options", []),
     ]
     compile_command = [
         *command,
         "--build",
         str(build),
         "--target",
-        str(runtime.settings["build_target"]),
+        str(settings["build_target"]),
         "--config",
         "Release",
         "--parallel",
@@ -184,7 +238,7 @@ def _build_runtime(runtime: RuntimeConfig, directory: Path, *, download: bool) -
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 check=True,
-                timeout=1200,
+                timeout=BUILD_TIMEOUT_SECONDS,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             raise RuntimeError(f"Native runtime build failed. See {log}") from error
