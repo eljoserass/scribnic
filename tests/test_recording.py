@@ -315,7 +315,7 @@ class TerminalRecordingTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 stdout, stderr, code = self.run_command(Path(directory), act)
-                self.assertEqual(code, expected)
+                self.assertEqual(code, expected, _plain(stderr))
                 self.assertEqual(stdout, "")
                 self.assertTrue(stderr.count("\x1b[?1049l"))
                 self.assertIn("The recording is kept", stderr)
