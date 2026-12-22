@@ -160,6 +160,65 @@ def setup_command(
         raise typer.Exit(130) from None
 
 
+@app.command("serve")
+def serve_command(
+    *,
+    workflow: Annotated[
+        str, typer.Option(help="Preset name, TOML file, or directory")
+    ] = "whisper_bonsai_streaming",
+    host: Annotated[
+        str, typer.Option(help="Address to listen on; 0.0.0.0 accepts other computers")
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on")] = 8765,
+    data_dir: Annotated[
+        Path | None, typer.Option(help="Owner-only directory for consultations")
+    ] = None,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Require cached resources")
+    ] = False,
+    device: Annotated[str | None, typer.Option(help="Microphone name or index")] = None,
+    allow_origin: Annotated[
+        list[str] | None,
+        typer.Option(help="Origin of a page hosted elsewhere; repeatable"),
+    ] = None,
+    access_code_file: Annotated[
+        Path | None,
+        typer.Option(help="File with the access code; created when missing"),
+    ] = None,
+    tls_cert: Annotated[
+        Path | None, typer.Option(help="PEM certificate, to serve HTTPS")
+    ] = None,
+    tls_key: Annotated[Path | None, typer.Option(help="PEM private key")] = None,
+) -> None:
+    """Serve this machine's microphone and models to a clinician's web page."""
+    try:
+        from .server import serve
+    except ModuleNotFoundError as error:
+        if error.name not in {"starlette", "uvicorn"}:
+            raise
+        typer.echo("Error: serving needs the serve extra: scribnic[serve].", err=True)
+        raise typer.Exit(1) from error
+    try:
+        serve(
+            workflow,
+            host=host,
+            port=port,
+            data_directory=data_dir,
+            offline=offline,
+            device=device,
+            allow_origins=tuple(allow_origin or ()),
+            access_code_file=access_code_file,
+            tls_cert=tls_cert,
+            tls_key=tls_key,
+            # A redirected output is a log, and a log must not hold the code.
+            show_code=sys.stderr.isatty(),
+            announce=lambda message: typer.echo(message, err=True),
+        )
+    except (ValueError, OSError, RuntimeError, ImportError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(1) from error
+
+
 def main(argv: list[str] | None = None) -> None:
     """Invoke Typer while preserving normal return on success for Python callers."""
     try:

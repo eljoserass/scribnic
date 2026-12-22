@@ -67,7 +67,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install with test extras
-        run: uv sync --locked --extra moss --extra streaming
+        run: uv sync --locked --extra moss --extra streaming --extra serve
       - name: Run unit tests
         # Unit tests use fakes: no model downloads, GPUs, or inference services.
         run: uv run --no-sync python -m unittest discover -s tests -v

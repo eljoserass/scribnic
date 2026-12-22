@@ -42,6 +42,7 @@ dependencies = [
 
 [project.optional-dependencies]
 streaming = ["websockets>=15,<18"]
+serve = ["starlette>=1,<2", "uvicorn>=0.38,<1"]
 moss = [
     "accelerate>=1,<2",
     "huggingface-hub>=1,<2",
