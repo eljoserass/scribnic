@@ -245,6 +245,9 @@ uv run scribnic run runs/speech/transcript.json --workflow bonsai_note
 # One JSON document on stdout; progress on stderr.
 uv run scribnic run conversation.txt --workflow bonsai_note --format json
 
+# Offer this machine's microphone and models to a web page; see docs/serve.md.
+uv run --extra serve scribnic serve
+
 uv run scribnic --install-completion
 ```
 
@@ -329,6 +332,7 @@ services. The live MOSS test runs with `SCRIBNIC_LIVE_TESTS=1` and
 | Document | Contents |
 | --- | --- |
 | [Python API and sessions](docs/python_api.md) | Lifecycle, preloading, residency, parallel evaluation |
+| [Serve a box](docs/serve.md) | `scribnic serve`: microphone and models on one machine, the clinician's page on another |
 | [Incremental audio](docs/streaming.md) | `run_stream`, Whisper windows, NVIDIA WebSocket, measurement |
 | [NVIDIA NeMo](docs/nvidia.md) | nemo-speech server, offline and streaming modes, diarization strategy |
 | [Speech presets](docs/asr_presets.md) | Whisper sizes and Parakeet v3 presets and how to compare them |

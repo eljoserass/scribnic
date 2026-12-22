@@ -583,7 +583,10 @@ class ContractTests(ServerTests):
 
     def test_restart_after_a_crash_keeps_consultations_deletable(self) -> None:
         """A half-done consultation comes back as an error, a half upload is dropped."""
-        identifier, _ = self.record()
+        identifier = self.upload()
+        view = self.wait_status(identifier, "done") | {"status": "recording"}
+        record = self.data / "consultations" / identifier / "consultation.json"
+        record.write_text(json.dumps(view))
         partial = self.service.new_directory()
         (partial / "upload.wav").write_bytes(b"RIFF")
         restored = self.new_service()

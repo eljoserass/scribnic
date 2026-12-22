@@ -11,6 +11,16 @@ see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Features
+
+- `scribnic serve`, in the new optional `serve` extra, turns a machine with a
+  microphone and the models into the backend of a clinician's web page. It keeps the
+  models loaded, runs one consultation at a time, streams the transcript, writes the
+  note, and forgets a consultation when asked. It needs an access code and listens on
+  this machine only by default. See [docs/serve.md](docs/serve.md).
+- `WorkflowSession.interrupt()` kills the session's engines from another thread, so a
+  blocked call fails at once.
+
 ## [0.1.0] - 2026-11-24
 
 First tagged release. It summarizes development from 2026-09-25 to 2026-11-24.
