@@ -327,6 +327,10 @@ def serve_command(
         Path | None, typer.Option(help="PEM certificate, to serve HTTPS")
     ] = None,
     tls_key: Annotated[Path | None, typer.Option(help="PEM private key")] = None,
+    keep_hours: Annotated[
+        float,
+        typer.Option(help="Hours to keep a finished consultation nobody collected"),
+    ] = 24.0,
 ) -> None:
     """Serve this machine's microphone and models to a clinician's web page."""
     try:
@@ -348,6 +352,7 @@ def serve_command(
             access_code_file=access_code_file,
             tls_cert=tls_cert,
             tls_key=tls_key,
+            keep_hours=keep_hours,
             # A redirected output is a log, and a log must not hold the code.
             show_code=sys.stderr.isatty(),
             announce=lambda message: typer.echo(message, err=True),

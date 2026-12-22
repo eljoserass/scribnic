@@ -30,7 +30,7 @@ HAS_SERVE = importlib.util.find_spec("uvicorn") and importlib.util.find_spec(
 if HAS_SERVE:
     import uvicorn
 
-    from scribnic import server
+    from scribnic import consultations, server
     from scribnic.consultations import ConsultationService
 
 CODE = "correct-code-123"
@@ -563,6 +563,38 @@ class ContractTests(ServerTests):
         usage = json.loads(kept["usage.jsonl"])
         self.assertEqual((usage["status"], usage["audio_seconds"]), ("done", 1.0))
         self.assertEqual(usage["models"]["speech"], "whisper_small_q8_0")
+
+    def test_uncollected_consultations_expire(self) -> None:
+        """Only the clock since the end counts, and an active one never expires."""
+        ended = self.upload()
+        self.wait_status(ended, "done")
+        active, _ = self.record()
+        day = 24 * 3600
+        now = consultations.monotonic()
+        with patch.object(consultations, "monotonic", return_value=now + day - 60):
+            self.service.delete_expired()
+        self.assertEqual(self.view(ended)["status"], "done")
+        with patch.object(consultations, "monotonic", return_value=now + 2 * day):
+            self.service.delete_expired()
+        missing = self.request("GET", f"/v1/consultations/{ended}")
+        self.assert_error(missing, 404, "not_found")
+        self.assertFalse((self.data / "consultations" / ended).exists())
+        self.assertEqual(self.view(active)["status"], "recording")
+
+    def test_expiry_survives_a_restart(self) -> None:
+        """A restarted box deletes old leftovers and keeps recent ones."""
+        recent = self.upload()
+        self.wait_status(recent, "done")
+        self.wait(lambda: self.state() == "ready")
+        old = self.upload()
+        view = self.wait_status(old, "done") | {"created_at": "2020-01-01T00:00:00Z"}
+        record = self.data / "consultations" / old / "consultation.json"
+        record.write_text(json.dumps(view))
+        restored = self.new_service()
+        self.assertEqual(restored.get(recent).status, "done")
+        with self.assertRaises(consultations.ConsultationError):
+            restored.get(old)
+        self.assertFalse(record.parent.exists())
 
     def test_close_ends_the_recording_and_every_engine(self) -> None:
         """Stopping the box keeps the transcript so far and leaves no process."""

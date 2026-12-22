@@ -33,6 +33,7 @@ export class Session extends EventTarget {
   #store;
   #follows = new Map();
   #absent = new Set();
+  #collecting = new Set();
   #poll = 0;
   #unsaved = new Map();
 
@@ -117,17 +118,6 @@ export class Session extends EventTarget {
     return this.#unlessChanged(this.client.cancel(id));
   }
 
-  async deleteFromBox(id) {
-    const elsewhere = this.records.get(id).boxAddress !== this.client.address;
-    try {
-      await this.client.delete(id);
-    } catch (error) {
-      // Not found is what we wanted, unless this is not the box that made it.
-      if (error.kind !== "not_found" || elsewhere) throw error;
-    }
-    await this.#change(id, forgottenByBox);
-  }
-
   async deleteHere(id) {
     this.#stopFollowing(id);
     this.#absent.add(id);
@@ -206,6 +196,32 @@ export class Session extends EventTarget {
       if (unfinished && !this.#absent.has(id)) this.#follow(id);
     }
     this.#changed();
+    this.#collect().catch((error) => this.#storageError(error));
+  }
+
+  /**
+   * Takes finished consultations off the box, which is not where they are kept.
+   * Only what reads back from this browser's storage is deleted there. Whatever
+   * fails is tried again with the next status.
+   */
+  async #collect() {
+    const { client } = this;
+    for (const { id, onBox, boxAddress } of this.consultations) {
+      if (!onBox || boxAddress !== client.address || this.#collecting.has(id)) continue;
+      this.#collecting.add(id);
+      try {
+        const stored = await this.#store.get(id);
+        if (!stored || !isTerminal(stored.status)) continue;
+        await client.delete(id).catch((error) => {
+          if (error.kind !== "not_found") throw error;
+        });
+        if (this.records.has(id)) await this.#change(id, forgottenByBox);
+      } catch (error) {
+        if (!error.kind) throw error;
+      } finally {
+        this.#collecting.delete(id);
+      }
+    }
   }
 
   #boxFailed(error) {
@@ -264,7 +280,11 @@ export class Session extends EventTarget {
   async #notFound(id) {
     this.#absent.add(id);
     const sameBox = this.records.get(id)?.boxAddress === this.client?.address;
-    if (sameBox) await this.#change(id, forgottenByBox).catch(() => {});
+    if (!sameBox) return;
+    // Another tab may have stored the end and taken it off the box: use its copy.
+    const stored = await this.#store.get(id).catch(() => null);
+    if (stored && isTerminal(stored.status)) this.records.set(id, stored);
+    await this.#change(id, forgottenByBox).catch(() => {});
   }
 
   /** Shows a snapshot at once and stores it when more than the clock moved. */
@@ -277,7 +297,11 @@ export class Session extends EventTarget {
     this.records.set(remote.id, after);
     const stored = ["boxAddress", "status", "transcript", "noteText", "error"];
     if (!before || stored.some((name) => before[name] !== after[name])) {
-      this.#store.update(remote.id, merge).catch((error) => this.#storageError(error));
+      // The box deletes its copy after the end, so that write waits for the disk.
+      const durability = isTerminal(after.status) ? "strict" : "relaxed";
+      this.#store
+        .update(remote.id, merge, durability)
+        .catch((error) => this.#storageError(error));
     }
     this.#changed();
   }

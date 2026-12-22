@@ -30,6 +30,7 @@ consultation and closes the engines.
 | `--host`, `--port` | Where to listen. The default host only accepts the box itself. |
 | `--device` | Microphone name or index. |
 | `--data-dir` | Where consultations are kept. |
+| `--keep-hours` | How long to keep a finished consultation that no page has collected. 24 by default. |
 | `--offline` | Never download; fail if something is missing. |
 | `--access-code-file` | Your own code, 12 characters or more, in a file only you can read. |
 | `--allow-origin` | Exact origin of a page hosted elsewhere, such as `https://scribe.example`. Repeatable. |
@@ -84,18 +85,25 @@ fails, or when a note is cancelled, the box loads its models again: `state` is
 
 ## What is stored, and where
 
+The box runs the models; the clinician's computer keeps the consultations. While one
+is in progress its files are on the box. When it ends, the page saves the transcript
+and the note in the browser, checks that they are there, and sends `DELETE`. The
+recording is deleted with the rest: the page never receives it.
+
 The data directory is `~/.local/share/scribnic-serve` on Linux. Only its owner can
 open it; the server refuses to start otherwise.
 
 | Path | Content | Removed |
 | --- | --- | --- |
-| `consultations/<id>/` | recording, transcript, note, engine output | on `DELETE` |
+| `consultations/<id>/` | recording, transcript, note, engine output | on `DELETE`, or `--keep-hours` after the end |
 | `engines/` | logs of the running engines: timings, no text in our tests | emptied on `DELETE`, removed at startup |
 | `usage.jsonl` | one line per consultation: times, durations, status, workflow, models, error code | never |
 | `access-code` | the code | delete it to get a new one at the next start |
 
-- **Nothing expires.** A consultation stays until the page deletes it. After a
-  restart it can still be read and deleted with its ID.
+- **A consultation nobody collects expires.** If the page is closed before the end,
+  it collects the consultation at its next visit. After `--keep-hours` the box deletes
+  it anyway. After a restart the time counts from the start of the consultation.
+- With `curl` or your own client, send the `DELETE` yourself once you have the note.
 - `speech_seconds` in the usage log includes the time spent recording.
 - Deleting removes files; it does not overwrite the disk. Encrypt the box's disk.
 - The note engine keeps the last conversation in memory until the next one or until

@@ -175,21 +175,23 @@ const es = {
   data: {
     title: "Dónde están los datos",
     box: "En el box",
-    boxHas: "Audio, transcripción y nota original.",
-    boxActive: "Se podrá borrar cuando la consulta termine.",
+    boxHas:
+      "Audio, transcripción y nota original. Se borrarán en cuanto esta página " +
+      "conecte con el box.",
+    boxActive: "Audio y transcripción, hasta que la consulta termine.",
     boxEmpty: "Nada. El box ya no tiene esta consulta.",
-    boxOther: (address) => `Audio, transcripción y nota original, en ${address}.`,
-    deleteFromBox: "Borrar del box",
+    boxOther: (address) =>
+      `Audio, transcripción y nota original, en ${address}. Se borrarán cuando esta ` +
+      "página vuelva a conectar con ese box.",
     browser: "En este navegador",
     browserHas: "Transcripción, nota y firma, sin cifrar.",
     deleteFromBrowser: "Borrar de aquí",
     dialogTitle: "¿Borrar esta consulta de este navegador?",
     dialogText: "Se borran la transcripción, la nota y la firma. No se puede deshacer.",
     dialogBoxCopy:
-      "El box todavía tiene su copia. Si solo la borras de aquí, no podrás borrarla " +
-      "del box desde esta página.",
-    deleteBoth: "Borrar del box y de aquí",
-    deleteHere: "Borrar solo de aquí",
+      "El box todavía tiene su copia. Esta página ya no podrá borrarla: el box lo hará " +
+      "por su cuenta pasado un tiempo.",
+    deleteHere: "Borrar la consulta",
     keep: "No borrar",
   },
 

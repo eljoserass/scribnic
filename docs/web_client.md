@@ -31,6 +31,7 @@ código".
 
 1. **Grabar** records with the box's microphone. **Subir WAV** sends a file instead.
 2. The transcript grows. **Terminar** ends the recording and the box writes the note.
+   The page saves both and deletes the box's copy, recording included.
 3. The note opens beside the transcript. Edits are saved with every keystroke.
 4. **Firmar nota** stores the text and the time, and locks it. **Reabrir para editar**
    unlocks it and keeps the earlier signed text.
@@ -46,15 +47,16 @@ Closing or reloading the page does not stop the box either.
 
 | Place | What | How to delete it |
 |---|---|---|
-| The box | Audio, transcript, original note | "Borrar del box" |
+| The box | Audio, transcript, original note | By itself: when the page has saved the result, or a day later if it never does |
 | This browser | Transcript, note, signed versions, access code | "Borrar de aquí"; "Olvidar dirección y código" for the code |
 
 The browser's copy is **not encrypted**. Anyone who can use that browser profile can
 read it. Browsers may also discard stored data when the disk is full, and Safari may
 do so after a week without visits. Treat it as a work table, not as an archive.
 
-Delete the box's copy first. The box offers no list of old consultations, so after
-deleting the local copy the page can no longer find the one on the box.
+So this browser has the only copy. The page deletes nothing from the box until it has
+read the result back from its own storage. If the box does not answer, or the browser
+could not save, the box keeps its copy and the page tries again.
 
 ## Development
 

@@ -146,11 +146,11 @@ class BrowserTests(unittest.TestCase):
         expect(self.note()).to_have_value(f"{NOTE} Añadido por mí.")
         expect(self.page.get_by_text("Se reabrió una versión firmada")).to_be_visible()
 
-        self.button("Borrar del box").click()
+        # The box was only a stop on the way: nobody had to delete its copy.
         expect(self.page.get_by_text("El box ya no tiene")).to_be_visible()
         self.assertEqual(box.consultations, {})
         self.button("Borrar de aquí").click()
-        self.button("Borrar solo de aquí").click()
+        self.button("Borrar la consulta").click()
         expect(self.page.get_by_text("Hoy no hay consultas")).to_be_visible()
 
     def test_copy_works_without_the_clipboard_api(self):
@@ -222,7 +222,7 @@ class BrowserTests(unittest.TestCase):
         self.page.get_by_role("link", name="Grabando").first.click()
         expect(self.page.get_by_text("no está conectada a él")).to_be_visible()
         self.button("Borrar de aquí").click()
-        self.button("Borrar solo de aquí").click()
+        self.button("Borrar la consulta").click()
         expect(self.page.get_by_text("Hoy no hay consultas")).to_be_visible()
         self.assertIsNotNone(box.active())
 
@@ -332,6 +332,61 @@ class BrowserTests(unittest.TestCase):
         expect(other.get_by_role("textbox")).to_have_value("Desde la primera")
         self.button("Firmar nota").click()
         expect(other.get_by_text("Firmada el")).to_be_visible()
+
+    def test_two_tabs_watch_the_same_end(self):
+        """The slower tab must not take the box's empty answer for a loss."""
+        box = self.box()
+        self.connect(box)
+        self.button("Grabar").click()
+        expect(self.lines()).not_to_have_count(0)
+        other = self.open_tab()
+        other.goto(self.page.url)
+        expect(other.get_by_role("button", name="Terminar")).to_be_enabled()
+        self.button("Terminar").click()
+        for tab in (self.page, other):
+            expect(tab.get_by_role("textbox", name="Nota")).to_have_value(NOTE)
+            expect(tab.get_by_text("El box ya no tiene")).to_be_visible()
+            expect(tab.get_by_text("ha perdido esta consulta")).to_have_count(0)
+        self.assertEqual(box.consultations, {})
+
+    def test_box_keeps_its_copy_until_it_can_be_collected(self):
+        """A deletion that fails is tried again, also after a reload."""
+        box = self.box()
+        box.refuse_deletes = True
+        self.record_until_note(box)
+        waiting = self.page.get_by_text("Se borrarán en cuanto esta página")
+        expect(waiting).to_be_visible()
+        self.page.reload()
+        expect(waiting).to_be_visible()
+        self.assertEqual(len(box.consultations), 1)
+        box.refuse_deletes = False
+        expect(self.page.get_by_text("El box ya no tiene")).to_be_visible()
+        self.assertEqual(box.consultations, {})
+        expect(self.note()).to_have_value(NOTE)
+
+    def test_nothing_is_deleted_that_the_browser_could_not_store(self):
+        """With a full disk the box's copy is the only one, so it stays."""
+        box = self.box()
+        self.connect(box)
+        self.button("Grabar").click()
+        expect(self.lines()).not_to_have_count(0)
+        self.page.evaluate(
+            "() => { IDBObjectStore.prototype.put = () => {"
+            " throw new DOMException('full', 'QuotaExceededError'); }; }"
+        )
+        self.button("Terminar").click()
+        expect(self.note()).to_have_value(NOTE)
+        # Longer than the page's status poll, which is when it collects.
+        self.page.wait_for_timeout(4000)
+        self.assertEqual(len(box.consultations), 1)
+        self.assertTrue(self.complaints)
+        self.complaints.clear()
+
+        # A new page starts with working storage and takes it then.
+        self.page.reload()
+        expect(self.page.get_by_text("El box ya no tiene")).to_be_visible()
+        expect(self.note()).to_have_value(NOTE)
+        self.assertEqual(box.consultations, {})
 
     def test_page_served_by_the_clinicians_computer(self):
         class Quiet(SimpleHTTPRequestHandler):

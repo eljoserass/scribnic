@@ -282,14 +282,12 @@ class TranscriptView {
   }
 }
 
-/** Says where the data is and deletes either copy. */
+/** Says where the data is and deletes this browser's copy. */
 class DataSection {
   #session;
   #id;
   #attempt;
   #box = h("p");
-  #deleteFromBox = h("button", { type: "button", class: "secondary" },
-    strings.data.deleteFromBox);
   #deleteHere = h("button", { type: "button", class: "secondary" },
     strings.data.deleteFromBrowser);
 
@@ -299,13 +297,12 @@ class DataSection {
     this.#session = session;
     this.#id = id;
     this.#attempt = attempt;
-    this.#deleteFromBox.onclick = () => attempt(() => session.deleteFromBox(id));
     this.#deleteHere.onclick = () => this.#askToDelete();
     this.element = h(
       "section",
       { class: "data", "aria-labelledby": "data-title" },
       h("h2", { id: "data-title" }, text.title),
-      h("div", {}, h("h3", {}, text.box), this.#box, this.#deleteFromBox),
+      h("div", {}, h("h3", {}, text.box), this.#box),
       h("div", {}, h("h3", {}, text.browser), h("p", {}, text.browserHas),
         this.#deleteHere),
     );
@@ -317,8 +314,6 @@ class DataSection {
     const stranded = active && this.#session.isElsewhere(record);
     this.element.hidden = !record || (active && !stranded);
     if (!record) return;
-    this.#deleteFromBox.hidden = !record.onBox || active;
-    this.#deleteFromBox.disabled = !this.#session.client;
     setText(this.#box, this.#boxText(record, active));
   }
 
@@ -332,22 +327,17 @@ class DataSection {
 
   async #askToDelete() {
     const text = strings.data;
-    const { onBox, status } = this.#session.records.get(this.#id);
-    const both = onBox && isTerminal(status);
+    const { onBox } = this.#session.records.get(this.#id);
     const answer = await ask({
       title: text.dialogTitle,
       text: onBox ? [text.dialogText, text.dialogBoxCopy] : [text.dialogText],
       choices: [
-        ...(both ? [{ value: "both", label: text.deleteBoth, danger: true }] : []),
         { value: "here", label: text.deleteHere, danger: true },
         { value: "", label: text.keep },
       ],
     });
     if (!answer) return;
-    const deleted = await this.#attempt(async () => {
-      if (answer === "both") await this.#session.deleteFromBox(this.#id);
-      await this.#session.deleteHere(this.#id);
-    });
+    const deleted = await this.#attempt(() => this.#session.deleteHere(this.#id));
     if (deleted) location.hash = "#/";
   }
 }

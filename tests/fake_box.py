@@ -120,6 +120,7 @@ class FakeBox:
         self.consultations: dict[str, dict] = {}
         self.revision = 0
         self.offline = False
+        self.refuse_deletes = False
         self.stopping = False
         self.uploads: list[bytes] = []
         self.server = ThreadingHTTPServer((host, port), Handler)
@@ -237,6 +238,8 @@ class FakeBox:
     def delete(self, identifier: str) -> None:
         """Forget a consultation that is no longer active."""
         with self.changed:
+            if self.refuse_deletes:
+                raise ApiError(500, "internal", "The disk is read-only.")
             if self.get(identifier)["status"] not in TERMINAL:
                 raise ApiError(409, "wrong_state", "It is still active.")
             del self.consultations[identifier]

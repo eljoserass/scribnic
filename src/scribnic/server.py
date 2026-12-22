@@ -40,6 +40,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from . import __version__
 from .config import load_workflow
 from .consultations import (
+    DEFAULT_KEEP_HOURS,
     UPLOAD_NAME,
     ConsultationError,
     ConsultationService,
@@ -494,6 +495,7 @@ def serve(
     access_code_file: Path | None = None,
     tls_cert: Path | None = None,
     tls_key: Path | None = None,
+    keep_hours: float = DEFAULT_KEEP_HOURS,
     show_code: bool = True,
     announce: Callable[[str], None] = print,
     open_microphone: OpenMicrophone | None = None,
@@ -511,6 +513,7 @@ def serve(
         access_code_file: File holding the code; it is created when missing.
         tls_cert: Certificate chain in PEM format, together with `tls_key`.
         tls_key: Private key in PEM format.
+        keep_hours: How long to keep a finished consultation nobody collects.
         show_code: Announce the code itself, not only the path of its file.
         announce: Receive startup and loading messages, free of clinical text.
         open_microphone: Replace the box's microphone, for example in tests.
@@ -537,6 +540,7 @@ def serve(
             open_session=lambda: open_workflow(config, download=not offline),
             open_microphone=open_microphone or _default_microphone(device),
             announce=announce,
+            keep_hours=keep_hours,
         )
         web = Path(str(files("scribnic") / "web"))
         app = create_app(

@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager, closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter
 from typing import Literal, Protocol
 
 from .artifacts import ArtifactKind, AudioFile, DiarizedTranscript, Transcript
@@ -38,6 +38,9 @@ Status = Literal[
 TERMINAL_STATUSES = frozenset({"done", "error", "cancelled"})
 UPLOAD_NAME = "upload.wav"
 STOP_TIMEOUT_SECONDS = 30
+DEFAULT_KEEP_HOURS = 24.0
+EXPIRY_CHECK_SECONDS = 60
+_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 _RECORD_NAME = "consultation.json"
 _ENGINE_FAILURES = frozenset({"speech_failed", "note_failed"})
 
@@ -85,6 +88,7 @@ class Consultation:
     error: str | None = None
 
     # Live control, never saved.
+    expires_at: float | None = None
     microphone: MicrophoneSource | None = None
     finish_requested: bool = False
     cancelled: threading.Event = field(default_factory=threading.Event)
@@ -121,7 +125,13 @@ class Consultation:
 
 def _now() -> str:
     """Return the current UTC time in the format of the HTTP contract."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(timezone.utc).strftime(_TIME_FORMAT)
+
+
+def _age_seconds(created_at: str) -> float:
+    """Return how long ago a saved time was, or 0 if the clock has gone back."""
+    created = datetime.strptime(created_at, _TIME_FORMAT).replace(tzinfo=timezone.utc)
+    return max(0.0, (datetime.now(timezone.utc) - created).total_seconds())
 
 
 def _speech_plan(config: WorkflowConfig) -> tuple[ArtifactKind, bool]:
@@ -157,6 +167,7 @@ class ConsultationService:
         open_session: OpenSession,
         open_microphone: OpenMicrophone,
         announce: Callable[[str], None] = lambda message: None,
+        keep_hours: float = DEFAULT_KEEP_HOURS,
     ) -> None:
         """Restore saved consultations without loading a model.
 
@@ -166,10 +177,14 @@ class ConsultationService:
             open_session: Open the workflow; called again after an engine failure.
             open_microphone: Return an unopened microphone for one consultation.
             announce: Receive operator messages; they never hold clinical text.
+            keep_hours: How long to keep a finished consultation nobody collects.
 
         Raises:
-            ValueError: If the workflow has no transcript step.
+            ValueError: If the workflow has no transcript step or keep_hours is not
+                positive.
         """
+        if not keep_hours > 0:
+            raise ValueError("Keep consultations for more than 0 hours.")
         self.config = config
         self._transcript_kind, self._streaming = _speech_plan(config)
         self._open_session = open_session
@@ -183,6 +198,8 @@ class ConsultationService:
         self._active: Consultation | None = None
         self._thread: threading.Thread | None = None
         self._closing = False
+        self._keep_seconds = keep_hours * 3600
+        self._stopped = threading.Event()
 
         self._usage_path = data_directory / "usage.jsonl"
         self._engines = data_directory / "engines"
@@ -193,8 +210,11 @@ class ConsultationService:
         self._restore()
 
     def load(self) -> None:
-        """Start loading the models in the background."""
+        """Start loading the models and deleting expired consultations."""
         self._spawn(self._load)
+        threading.Thread(
+            target=self._expire, name="scribnic-expiry", daemon=True
+        ).start()
 
     def status(self) -> dict[str, object]:
         """Describe whether a consultation can start now."""
@@ -320,8 +340,24 @@ class ConsultationService:
             self._consultations.pop(identifier, None)
             self._empty_engine_logs()
 
+    def delete_expired(self) -> None:
+        """Delete finished consultations that were not collected in time."""
+        with self._lock:
+            expired = [
+                consultation.id
+                for consultation in self._consultations.values()
+                if consultation.expires_at is not None
+                and consultation.expires_at <= monotonic()
+            ]
+            for identifier in expired:
+                try:
+                    self.delete(identifier)
+                except OSError as error:
+                    logger.error("Could not delete: %s", error.strerror)
+
     def close(self) -> None:
         """Stop the microphone, end the consultation and stop every engine."""
+        self._stopped.set()
         with self._lock:
             self._closing = True
             self._ready = False
@@ -341,6 +377,11 @@ class ConsultationService:
             thread.join(0.2)
         if self._session is not None:
             self._session.close()
+
+    def _expire(self) -> None:
+        """Delete expired consultations until the service closes."""
+        while not self._stopped.wait(EXPIRY_CHECK_SECONDS):
+            self.delete_expired()
 
     def _spawn(self, work: Callable[..., None], *arguments: object) -> None:
         """Run the only background thread; the previous one has no work left."""
@@ -504,6 +545,7 @@ class ConsultationService:
                     self._ready = False
             self._log_usage(consultation, status)
             consultation.status = status
+            consultation.expires_at = monotonic() + self._keep_seconds
             self._save(consultation)
             self._active = None
             reload = not self._ready and not self._closing
@@ -518,7 +560,12 @@ class ConsultationService:
             logger.error("Could not save a consultation: %s", error.strerror)
 
     def _restore(self) -> None:
-        """Bring back saved consultations and drop uploads that never started."""
+        """Bring back saved consultations; drop expired ones and unstarted uploads.
+
+        The wall clock is only read here. While running, a monotonic clock measures
+        the time left, so a box that gets its date from the network does not delete
+        early when the date jumps.
+        """
         for directory in sorted(self._directory.iterdir()):
             if not re.fullmatch(r"[0-9a-f]{32}", directory.name):
                 continue
@@ -532,6 +579,7 @@ class ConsultationService:
                 consultation = Consultation(
                     **saved | {"id": directory.name, "directory": directory}
                 )
+                left = self._keep_seconds - _age_seconds(consultation.created_at)
             except (ValueError, KeyError, TypeError, AttributeError):
                 logger.error("Unreadable consultation, delete by hand: %s", directory)
                 continue
@@ -539,7 +587,9 @@ class ConsultationService:
                 consultation.status = "error"
                 consultation.error = "The box restarted during this consultation."
                 self._save(consultation)
+            consultation.expires_at = monotonic() + left
             self._consultations[consultation.id] = consultation
+        self.delete_expired()
 
     def _empty_engine_logs(self) -> None:
         """Truncate the logs of resident engines, which outlive a consultation.

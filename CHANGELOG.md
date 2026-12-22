@@ -18,6 +18,9 @@ see [docs/releasing.md](docs/releasing.md).
   models loaded, runs one consultation at a time, streams the transcript, writes the
   note, and forgets a consultation when asked. It needs an access code and listens on
   this machine only by default. See [docs/serve.md](docs/serve.md).
+- The box is not an archive. The page takes each finished consultation, checks that the
+  browser stored it, and deletes it from the box. What no page collects expires after
+  `--keep-hours`, 24 by default.
 - `WorkflowSession.interrupt()` kills the session's engines from another thread, so a
   blocked call fails at once.
 - Web page for the clinician in `src/scribnic/web`: starts and stops a recording on
