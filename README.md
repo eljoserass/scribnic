@@ -102,10 +102,19 @@ uv sync --locked
 echo "Paciente: tengo tos desde hace tres días." > conversation.txt
 uv run scribnic run conversation.txt --workflow bonsai_note
 
+# Record from the microphone. Enter finishes and writes the note.
+uv run scribnic run
+
 # Audio to note: Whisper small on whisper.cpp, then Bonsai 2 2B.
 uv run scribnic setup --workflow whisper_bonsai
 uv run scribnic run consultation.wav --workflow whisper_bonsai
 ```
+
+Without an input file, `run` loads the speech model, opens the microphone, and shows
+the transcript while you speak. It uses `whisper_bonsai_streaming` unless
+`--workflow` names another streaming workflow. `scribnic devices` lists the inputs
+for `--device`. Recognition is set to Spanish. See
+[recording](docs/streaming.md#record-from-the-microphone).
 
 `whisper_bonsai` is the most exercised audio workflow; scribe_eval uses the same
 pairing. Other workflows are listed under [Models and workflows](#models-and-workflows).
@@ -235,6 +244,10 @@ parallel evaluation, and [incremental audio](docs/streaming.md) for streaming.
 ## CLI and configuration
 
 ```bash
+# Record from a chosen microphone and stop at the transcript.
+uv run scribnic devices
+uv run scribnic run --device "USB" --output transcript
+
 # Stop at the speech artifact.
 uv run scribnic run consultation.wav --workflow whisper_bonsai \
   --output transcript --output-dir runs/speech
@@ -329,7 +342,7 @@ services. The live MOSS test runs with `SCRIBNIC_LIVE_TESTS=1` and
 | Document | Contents |
 | --- | --- |
 | [Python API and sessions](docs/python_api.md) | Lifecycle, preloading, residency, parallel evaluation |
-| [Incremental audio](docs/streaming.md) | `run_stream`, Whisper windows, NVIDIA WebSocket, measurement |
+| [Incremental audio](docs/streaming.md) | Microphone recording, `run_stream`, Whisper windows, NVIDIA WebSocket, measurement |
 | [NVIDIA NeMo](docs/nvidia.md) | nemo-speech server, offline and streaming modes, diarization strategy |
 | [Speech presets](docs/asr_presets.md) | Whisper sizes and Parakeet v3 presets and how to compare them |
 | [Note models](docs/note_models.md) | Text note generators, quantizations, sampling profiles |

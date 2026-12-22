@@ -20,7 +20,7 @@ from .application import (
 )
 from .artifacts import RunResult
 from .config import artifact_kind
-from .microphone import Microphone, input_devices
+from .microphone import Microphone, SilentRecordingError, input_devices
 from .storage import result_to_dict
 from .terminal import RecordingView, TerminalView, present_result
 from .workflow import WorkflowRunError
@@ -241,7 +241,9 @@ def run_command(
     except WorkflowRunError as error:
         view.error(f"Error: {error}")
         view.console.print("Completed artifacts are kept in the output directory.")
-        if input_path is None:
+        # Models invent a note from silence, so do not suggest processing it.
+        silent = isinstance(error.__cause__, SilentRecordingError)
+        if input_path is None and not silent:
             _explain_kept_recording(view, directory, workflow=workflow)
         raise typer.Exit(1) from error
     except (ValueError, OSError, RuntimeError, ImportError) as error:

@@ -45,6 +45,10 @@ class MicrophoneError(RuntimeError):
     """The input device is missing, failed, or delivered more than can be queued."""
 
 
+class SilentRecordingError(MicrophoneError):
+    """The device recorded nothing but silence, as a muted microphone does."""
+
+
 @dataclass(frozen=True)
 class InputDevice:
     """One selectable input; `index` is its position in the current device list."""
@@ -228,7 +232,7 @@ class Microphone:
         self._heard = False
         self._first_audio = 0.0
         self._last_audio = 0.0
-        self._error: str | None = None
+        self._error: MicrophoneError | None = None
         self._entered = False
         self._stopping = False
         self._ended = False
@@ -292,10 +296,12 @@ class Microphone:
         with self._condition:
             while not self._captured_bytes and self._error is None:
                 if monotonic() >= deadline:
-                    self._error = f"{self.name!r} opened but delivers no audio."
+                    self._error = MicrophoneError(
+                        f"{self.name!r} opened but delivers no audio."
+                    )
                 self._condition.wait(WAIT_SECONDS)
             if self._error is not None:
-                raise MicrophoneError(self._error)
+                raise self._error
 
     def _receive(self, samples: array) -> None:
         """Queue one block on the audio thread, or record that it did not fit."""
@@ -305,7 +311,7 @@ class Microphone:
             if self._stopping or self._error is not None:
                 return
             if self._queued_bytes + len(pcm) > MAX_QUEUED_BYTES:
-                self._error = (
+                self._error = MicrophoneError(
                     f"Recording stopped: {MAX_QUEUED_MINUTES} minutes of audio are "
                     "waiting because transcription is slower than speech. Use a "
                     "smaller speech model."
@@ -324,16 +330,19 @@ class Microphone:
         """Turn a stop that Scribnic did not request into a device failure."""
         with self._condition:
             if not self._stopping and self._error is None:
-                self._error = f"{self.name!r} was disconnected or stopped."
+                self._error = MicrophoneError(
+                    f"{self.name!r} was disconnected or stopped."
+                )
             self._condition.notify_all()
 
     def __iter__(self) -> Iterator[bytes]:
         """Yield captured blocks in order until `stop`, waiting for new audio.
 
         Raises:
-            MicrophoneError: On disconnection, stall, or a full queue, and at the
-                end when every block was below -60 dBFS. Speech is far louder, and
-                models invent text and notes from the silence of a muted microphone.
+            MicrophoneError: On disconnection, stall, or a full queue.
+            SilentRecordingError: At the end, when every block was below -60 dBFS.
+                Speech is far louder, and models invent text and even a clinical
+                note from the silence of a muted microphone.
         """
         while (chunk := self._next()) is not None:
             yield chunk
@@ -343,11 +352,11 @@ class Microphone:
         with self._condition:
             while True:
                 if self._error is not None:
-                    raise MicrophoneError(self._error)
+                    raise self._error
                 if self._queue:
                     return self._pop()
                 if self._ended and not self._heard:
-                    self._error = (
+                    self._error = SilentRecordingError(
                         f"{self.name!r} recorded only silence. Check that it is not "
                         "muted and that this application may use it."
                     )
@@ -355,7 +364,9 @@ class Microphone:
                 if self._ended:
                     return None
                 if monotonic() - self._last_audio > STALL_SECONDS:
-                    self._error = f"{self.name!r} stopped delivering audio."
+                    self._error = MicrophoneError(
+                        f"{self.name!r} stopped delivering audio."
+                    )
                     continue
                 self._condition.wait(WAIT_SECONDS)
 

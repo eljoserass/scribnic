@@ -286,6 +286,22 @@ class TerminalRecordingTests(unittest.TestCase):
         self.assertEqual(stderr.count("\x1b[?1049l"), 1)
         self.assertIn("✓ Recorded 00:00", _plain(stderr))
 
+    def test_muted_microphone_writes_no_note(self) -> None:
+        """Silence is an error, and the file is not offered for processing."""
+        silence = array("h", bytes(len(BLOCK) * 2))
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch("test_microphone.BLOCK", silence),
+                patch("test_recording.BLOCK", silence),
+            ):
+                stdout, stderr, code = self.run_command(
+                    Path(directory), lambda _: os.write(self.keyboard, b"\r")
+                )
+            self.assertFalse((Path(directory) / "note.json").exists())
+        self.assertEqual((stdout, code), ("", 1))
+        self.assertIn("recorded only silence", stderr)
+        self.assertNotIn("scribnic run", stderr)
+
     def test_interrupt_and_disconnection_keep_the_recording(self) -> None:
         """Both exits restore the terminal and say how to process the audio."""
         import _thread

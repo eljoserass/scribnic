@@ -13,7 +13,13 @@ from unittest.mock import patch
 
 from scribnic import microphone, wav_chunks
 from scribnic.audio_stream import PCMRecording
-from scribnic.microphone import InputDevice, Microphone, MicrophoneError, input_devices
+from scribnic.microphone import (
+    InputDevice,
+    Microphone,
+    MicrophoneError,
+    SilentRecordingError,
+    input_devices,
+)
 
 BLOCK = array("h", [1000, -1000] * 800)  # 100 ms
 DEVICES = [
@@ -185,7 +191,7 @@ class MicrophoneTests(unittest.TestCase):
             with Microphone() as source:
                 threading.Timer(0.3, source.stop).start()
                 blocks = []
-                with self.assertRaisesRegex(MicrophoneError, "only silence"):
+                with self.assertRaisesRegex(SilentRecordingError, "only silence"):
                     for block in source:
                         blocks.append(block)
         pcm = b"".join(blocks)
