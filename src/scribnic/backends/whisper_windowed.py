@@ -68,11 +68,17 @@ def _merge(
     Matching is restricted to the overlapping time range. Without a usable anchor,
     intervals crossing the ownership midpoint are clipped rather than reordering
     words. Original estimates remain in per-window diagnostics for evaluation.
+
+    Ownership decides between two versions of the same speech. When only one window
+    has words in the overlap there is nothing to decide, and all of them are kept:
+    voice detection may drop a short word that it sees cut off or next to silence.
     """
     if not previous or start >= previous_end:
         return previous + current
     old_overlap = [segment for segment in previous if segment.end >= start]
     new_overlap = [segment for segment in current if segment.start <= previous_end]
+    if not old_overlap or not new_overlap:
+        return previous + current
     maximum = min(len(old_overlap), len(new_overlap))
     for size in range(maximum, 0, -1):
         old_words = [_normalized(segment.text) for segment in old_overlap[-size:]]
