@@ -84,7 +84,12 @@ def _backends(library: ModuleType) -> list:
 
 
 def _find_devices() -> list[tuple[InputDevice, object]]:
-    """List input devices with the native identifier that opens each one."""
+    """List input devices with the native identifier that opens each one.
+
+    PulseAudio also offers a "monitor" of every output, which records what the
+    machine plays. Those are left out, even when one is the system default, as on
+    a box without its microphone plugged in.
+    """
     library = _miniaudio()
     ffi, lib = library.ffi, library.lib
     try:
@@ -98,17 +103,28 @@ def _find_devices() -> list[tuple[InputDevice, object]]:
     infos, count = ffi.new("ma_device_info**"), ffi.new("ma_uint32*")
     lib.ma_context_get_devices(devices._context, ffi.NULL, ffi.NULL, infos, count)
     defaults = {
-        ffi.string(infos[0][position].name).decode()
+        bytes(ffi.buffer(ffi.addressof(infos[0][position].id)))
         for position in range(count[0])
         if infos[0][position].isDefault
     }
+
+    def is_monitor(identifier: object) -> bool:
+        """Read PulseAudio's own name; the one for people is translated."""
+        if devices.backend != "PulseAudio":
+            return False
+        return ffi.string(ffi.cast("char *", identifier)).endswith(b".monitor")
+
     usable = [
         capture
         for capture in captures
         if not capture["name"].startswith(_ALSA_NULL_DEVICE)
+        and not is_monitor(capture["id"])
     ]
     return [
-        (InputDevice(index, item["name"], item["name"] in defaults), item["id"])
+        (
+            InputDevice(index, item["name"], bytes(ffi.buffer(item["id"])) in defaults),
+            item["id"],
+        )
         for index, item in enumerate(usable)
     ]
 
@@ -171,13 +187,21 @@ def _select(
     """Match an index, an exact name, or a unique part of a name.
 
     The default input is opened without an identifier, so the operating system
-    keeps deciding which one it is.
+    keeps deciding which one it is. Without a usable default, the only microphone
+    is taken, and among several the user must choose.
     """
     if not found:
         raise MicrophoneError("No microphone found. Connect one and try again.")
     if device is None:
         default = next((item for item, _ in found if item.default), None)
-        return default or InputDevice(-1, "Default microphone", True), None
+        if default is not None:
+            return default, None
+        if len(found) == 1:
+            return found[0]
+        raise MicrophoneError(
+            "The system's default input is not a microphone. Select one with "
+            f"--device. Available: {_names(found)}."
+        )
     if isinstance(device, int) or device.isdecimal():
         matches = [entry for entry in found if entry[0].index == int(device)]
     else:
@@ -188,8 +212,12 @@ def _select(
     if len(matches) == 1:
         return matches[0]
     problem = "matches several inputs" if matches else "is not an input device"
-    names = "; ".join(f"{item.index}: {item.name}" for item, _ in found)
-    raise MicrophoneError(f"{str(device)!r} {problem}. Available: {names}.")
+    raise MicrophoneError(f"{str(device)!r} {problem}. Available: {_names(found)}.")
+
+
+def _names(found: list[tuple[InputDevice, object]]) -> str:
+    """List inputs for an error message, with the index that selects each one."""
+    return "; ".join(f"{item.index}: {item.name}" for item, _ in found)
 
 
 def _level(samples: array) -> float:

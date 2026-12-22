@@ -9,6 +9,7 @@ from array import array
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from scribnic import microphone, wav_chunks
@@ -166,6 +167,63 @@ class MicrophoneTests(unittest.TestCase):
             with patch.object(microphone, "_find_devices", list):
                 with self.assertRaisesRegex(MicrophoneError, "No microphone found"):
                     Microphone().check()
+
+    def test_without_a_default_only_an_unambiguous_microphone_is_taken(self) -> None:
+        """A guess among several microphones could record the wrong room."""
+        entries = [(InputDevice(0, "Desk"), "desk"), (InputDevice(1, "Door"), "door")]
+        with fake_device() as fake:
+            with (
+                patch.object(microphone, "_find_devices", lambda: entries[:1]),
+                Microphone(),
+            ):
+                self.assertEqual(fake.identifier, "desk")
+            with patch.object(microphone, "_find_devices", lambda: entries):
+                with self.assertRaisesRegex(MicrophoneError, "--device.*1: Door"):
+                    Microphone().check()
+
+    def test_monitors_of_outputs_are_not_microphones(self) -> None:
+        """The default input of a box may be what its own screen is playing."""
+        import miniaudio
+
+        ffi = miniaudio.ffi
+        names = (b"alsa_output.hdmi.monitor", b"alsa_input.usb", b"alsa_input.other")
+        infos = ffi.new("ma_device_info[]", len(names))
+        for info, name in zip(infos, names, strict=True):
+            ffi.buffer(ffi.addressof(info.id))[: len(name)] = name
+            info.name = b"Same name"
+
+        def find(default: int, backend: str) -> list[tuple[str, bool]]:
+            """List the inputs that a computer with these devices would offer."""
+
+            def get_devices(context, _outputs, _output_count, found, count) -> None:
+                """Fill in the native list, as the C library does."""
+                found[0], count[0] = infos, len(names)
+
+            for position, info in enumerate(infos):
+                info.isDefault = position == default
+            devices = SimpleNamespace(
+                backend=backend,
+                _context=None,
+                get_captures=lambda: [
+                    {"name": "Same name", "id": ffi.addressof(info.id)}
+                    for info in infos
+                ],
+            )
+            library = SimpleNamespace(ma_context_get_devices=get_devices)
+            with (
+                patch.object(miniaudio, "Devices", return_value=devices),
+                patch.object(miniaudio, "lib", library),
+            ):
+                return [
+                    (ffi.string(ffi.cast("char *", native)).decode(), item.default)
+                    for item, native in microphone._find_devices()
+                ]
+
+        microphones = [("alsa_input.usb", False), ("alsa_input.other", False)]
+        self.assertEqual(find(0, "PulseAudio"), microphones)
+        microphones[1] = ("alsa_input.other", True)
+        self.assertEqual(find(2, "PulseAudio"), microphones)
+        self.assertEqual(len(find(2, "ALSA")), 3)
 
     def test_missing_library_and_missing_audio_service_explain_the_repair(self) -> None:
         """Name what to install; importing Scribnic never needs either."""

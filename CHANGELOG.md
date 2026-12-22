@@ -45,6 +45,8 @@ see [docs/releasing.md](docs/releasing.md).
 - On processors that mix fast and slow cores, Linux only, the native engines use the
   fast ones by default. On an RK3588 Whisper small went from about 5.6 to 4.5 s for a
   10 s window. Setting `threads` still wins.
+- Loopback inputs, which record what the computer plays, are no longer offered as
+  microphones or taken as the default one.
 - Consultations of about one hour now produce a note. The 12,000-character limit is
   gone from every text note preset; the model context is the limit, and
   `max_input_chars` remains as an optional cap.
