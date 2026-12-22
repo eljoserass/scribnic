@@ -71,10 +71,16 @@ The preset uses `window_seconds = 10` and `overlap_seconds = 2`, so each window
 advances 8 s; override them in `[steps.speech.model_settings]`. The client requests
 per-word timestamps, shifts them to the original audio, and reconciles the overlap
 by text. Without a compatible anchor it uses the temporal midpoint and clips the
-intervals that cross it, keeping word order. The policy is recorded in the result
+intervals that cross it, keeping word order. If only one of the two windows has
+words in the overlap, they are all kept. The policy is recorded in the result
 and native timestamps stay in the JSONL log. The last window with new audio is
 always processed. The final transcript groups words into sentences at pauses longer
 than `sentence_gap_seconds` (1 s by default), as with NeMo.
+
+Each window goes through Silero voice detection first, as in the offline workflows.
+whisper-server maps the times back to the window, so they stay relative to the
+original audio. A recording without speech gives an empty transcript and
+[no note](python_api.md#recordings-without-speech).
 
 Boundary errors and repetitions still need evaluation. The result is not
 guaranteed to match offline inference, nor to use less compute: the model stays

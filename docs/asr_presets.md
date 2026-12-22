@@ -23,6 +23,7 @@ beam 5, and timestamps. Sizes are weight files in decimal units, not inference R
 
 `whisper_bonsai`, `whisper_bonsai_vad`, `whisper_bonsai_streaming`, and
 `whisper_qwen35_08b_q8_0` also use Whisper small Q8_0 and share its model preset.
+`whisper_bonsai_vad` is now the same as `whisper_bonsai`; it stays for existing users.
 
 Whisper weights come from the
 [official whisper.cpp distribution](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1)
