@@ -5,7 +5,7 @@ import platform
 import re
 import urllib.request
 
-from .server import ManagedServer
+from .server import ManagedServer, default_threads
 
 
 def server_arguments(options: object) -> list[str]:
@@ -60,6 +60,7 @@ class LlamaServer(ManagedServer):
         """Build llama-server arguments independently of the selected LLM weights."""
         options = self.runtime.settings
         gpu_layers = options.get("gpu_layers", "auto")
+        threads = options.get("threads", default_threads())
         if gpu_layers == "auto":
             gpu_layers = "all" if platform.system() == "Darwin" else "0"
         command = [
@@ -77,9 +78,9 @@ class LlamaServer(ManagedServer):
             "-ngl",
             str(gpu_layers),
             "-t",
-            str(options.get("threads", 6)),
+            str(threads),
             "-tb",
-            str(options.get("threads_batch", options.get("threads", 6))),
+            str(options.get("threads_batch", threads)),
             "--alias",
             self.alias,
             "--metrics",

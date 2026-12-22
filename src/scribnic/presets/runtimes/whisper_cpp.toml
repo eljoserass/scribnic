@@ -4,7 +4,7 @@ engine = "whisper_cpp"
 [settings]
 release = "v1.9.5"
 binary_env = "SCRIBNIC_WHISPER_CPP_BINARY"
-threads = 6
+# threads: 6, or only the fast cores when the processor mixes fast and slow ones.
 use_gpu = "auto"
 timeout = 600
 startup_timeout = 90

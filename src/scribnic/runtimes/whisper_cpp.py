@@ -2,7 +2,7 @@
 
 import platform
 
-from .server import ManagedServer
+from .server import ManagedServer, default_threads
 
 
 class WhisperServer(ManagedServer):
@@ -20,7 +20,7 @@ class WhisperServer(ManagedServer):
             "--port",
             str(port),
             "--threads",
-            str(settings.get("threads", 6)),
+            str(settings.get("threads", default_threads())),
             "--inference-path",
             "/v1/audio/transcriptions",
             "--print-progress",

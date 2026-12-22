@@ -42,6 +42,9 @@ see [docs/releasing.md](docs/releasing.md).
   runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). On an
   older Linux, or a processor without a prebuilt archive, `setup` compiles the same
   pinned commit instead; that needs a C++ compiler. Both use the CPU only.
+- On processors that mix fast and slow cores, Linux only, the native engines use the
+  fast ones by default. On an RK3588 Whisper small went from about 5.6 to 4.5 s for a
+  10 s window. Setting `threads` still wins.
 
 ### Maintenance
 

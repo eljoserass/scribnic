@@ -8,6 +8,7 @@ from unittest.mock import patch
 from scribnic.config import RuntimeConfig, load_workflow
 from scribnic.downloads import PreparedStep, _select_asset, prepare_binary
 from scribnic.runtimes import LlamaServer, WhisperServer
+from scribnic.runtimes.server import default_threads
 
 
 class FakeProcess:
@@ -134,6 +135,21 @@ class NativeServerTests(unittest.TestCase):
         configure = run.call_args_list[0].args[0]
         self.assertIn("-DBUILD_SHARED_LIBS=OFF", configure)
         self.assertIn(str(release / source["source_root"]), configure)
+
+    def test_mixed_processor_only_uses_its_fast_cores(self) -> None:
+        """Slow cores are left out; equal or unknown cores keep the usual count."""
+        rk3588 = [414] * 4 + [1024, 1024, 1002, 1002]
+        cases = ((rk3588, 4), ([1024] * 8, 6), ([], 6), ([400] * 2 + [1024] * 8, 6))
+        for capacities, expected in cases:
+            with (
+                self.subTest(capacities=capacities),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                for number, capacity in enumerate(capacities):
+                    core = Path(directory, f"cpu{number}")
+                    core.mkdir()
+                    (core / "cpu_capacity").write_text(f"{capacity}\n")
+                self.assertEqual(default_threads(Path(directory)), expected)
 
     @staticmethod
     def select(

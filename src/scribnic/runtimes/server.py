@@ -6,11 +6,24 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from uuid import uuid4
 
 from ..config import RuntimeConfig
 from ..downloads import PreparedStep, sha256_file
 from ..storage import diagnostic_path
+
+
+def default_threads(cpus: Path = Path("/sys/devices/system/cpu")) -> int:
+    """Choose how many threads an engine gets when its settings do not say.
+
+    Engines split each operation in equal parts and wait for the last one, so slow
+    cores hold back the fast ones. On the RK3588, 4 threads transcribe faster than 6.
+    Linux on ARM reports the relative capacity of each core; elsewhere it is unknown.
+    """
+    capacities = [int(path.read_text()) for path in cpus.glob("cpu*/cpu_capacity")]
+    fast = [value for value in capacities if value >= max(capacities) / 2]
+    return min(6, len(fast)) if len(fast) < len(capacities) else 6
 
 
 def _available_port() -> int:

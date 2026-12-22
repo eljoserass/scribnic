@@ -5,7 +5,7 @@ engine = "llama_cpp"
 distribution = "ggml-org/llama.cpp"
 release = "b11946"
 context_size = 32768
-threads = 6
+# threads: 6, or only the fast cores when the processor mixes fast and slow ones.
 gpu_layers = "auto"
 startup_timeout = 120
 timeout = 600

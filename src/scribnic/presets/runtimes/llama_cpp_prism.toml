@@ -5,7 +5,7 @@ engine = "llama_cpp"
 distribution = "prism"
 release = "prism-b10787-73bfe6c"
 context_size = 8192
-threads = 6
+# threads: 6, or only the fast cores when the processor mixes fast and slow ones.
 gpu_layers = "auto"
 startup_timeout = 90
 timeout = 120
