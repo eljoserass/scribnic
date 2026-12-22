@@ -74,14 +74,19 @@ class WindowTests(unittest.TestCase):
                 request=recognize,
                 settings=WindowSettings(window_seconds=3, overlap_seconds=1),
                 event_path=Path(directory) / "windows.jsonl",
-                on_update=updates.append,
+                on_update=lambda text, *, settled: updates.append((text, settled)),
             )
         self.assertLess(requests[0][2], 8)
         self.assertTrue(all(seconds <= 3 for _, seconds, _ in requests))
         self.assertEqual(requests[-1][:2], (6, 2))
         self.assertEqual(result["text"], " ".join(f"w{index}" for index in range(8)))
         self.assertEqual(result["words"][-1]["start"], 7)
-        self.assertEqual(updates[-1], result["text"])
+        self.assertEqual(updates[-1][0], result["text"])
+        # Settled text must survive in every later snapshot.
+        self.assertEqual(updates[0], ("w0 w1 w2", len("w0 w1")))
+        for index, (text, settled) in enumerate(updates):
+            for later, _ in updates[index:]:
+                self.assertTrue(later.startswith(text[:settled]))
 
     def test_exact_window_end_does_not_reprocess_overlap_only(self) -> None:
         """Finishing exactly at a request boundary does not create another request."""

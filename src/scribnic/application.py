@@ -1,6 +1,7 @@
 """Application entry points: saved runs and local telemetry around the core API."""
 
-from contextlib import closing
+from collections.abc import Callable
+from contextlib import ExitStack, closing
 from datetime import datetime
 from pathlib import Path
 from typing import TextIO
@@ -8,13 +9,26 @@ from uuid import uuid4
 
 from .artifacts import ArtifactKind, AudioFile, RunResult
 from .audio import inspect_audio
-from .audio_stream import wav_chunks
+from .audio_stream import UpdateCallback, wav_chunks
 from .config import WorkflowConfig, load_workflow
+from .microphone import Microphone
 from .planning import resolve_plan, validate_workflow
 from .storage import load_artifact, write_json
+from .streaming import streaming_step
 from .telemetry import Telemetry
 from .telemetry.progress import phase
 from .workflow import open_workflow
+
+# Used when a recording names no workflow; it must declare a streaming audio step.
+RECORDING_WORKFLOW = "whisper_bonsai_streaming"
+
+
+def _empty_directory(directory: str | Path) -> Path:
+    """Resolve an output directory, rejecting one that already holds results."""
+    directory = Path(directory).expanduser().resolve()
+    if directory.exists() and any(directory.iterdir()):
+        raise ValueError(f"Output directory must be empty: {directory}")
+    return directory
 
 
 def new_run_directory() -> Path:
@@ -72,9 +86,7 @@ def execute(
             raise ValueError("Realtime replay needs WAV and a streaming workflow.")
         if isinstance(source, AudioFile):
             source = inspect_audio(source)
-        directory = Path(directory).expanduser().resolve()
-        if directory.exists() and any(directory.iterdir()):
-            raise ValueError(f"Output directory must be empty: {directory}")
+        directory = _empty_directory(directory)
     with Telemetry(directory / "telemetry", progress=progress):
         write_json(
             directory / "telemetry" / "invocation.json",
@@ -97,3 +109,70 @@ def execute(
             return session.run(
                 source, output=output, output_dir=directory, profile=profile
             )
+
+
+def record(
+    microphone: Microphone,
+    directory: str | Path,
+    *,
+    workflow: str | Path | WorkflowConfig = RECORDING_WORKFLOW,
+    output: ArtifactKind | None = None,
+    offline: bool = False,
+    profile: bool = False,
+    on_recording: Callable[[Microphone], None] | None = None,
+    on_update: UpdateCallback | None = None,
+) -> RunResult:
+    """Record until the microphone is stopped and save the same results as `execute`.
+
+    The speech model is loaded before the device opens, so nothing said after
+    `on_recording` is lost. The call blocks until the result is ready.
+
+    Args:
+        microphone: Unopened input; this call opens and releases it. Its `stop`
+            ends the recording from another thread.
+        directory: Empty output directory for artifacts, reports and telemetry.
+        workflow: Selected workflow, which must declare a streaming audio step.
+        output: Requested artifact; omitted to use the workflow's default note.
+        offline: Require cached model and runtime assets instead of downloading.
+        profile: Save optional detailed runtime traces alongside the run.
+        on_recording: Called once audio is being captured, before any is read.
+        on_update: Receive replaceable transcript snapshots.
+
+    Returns:
+        The execution result, including the recorded audio.
+
+    Raises:
+        MicrophoneError: If the device is missing or cannot be opened.
+        WorkflowRunError: If capture, recognition or note generation fails. The
+            audio captured until then is saved.
+    """
+    with phase("Validate microphone and workflow"):
+        config = load_workflow(workflow)
+        validate_workflow(config)
+        speech = streaming_step(config, output or config.default_output)
+        microphone.check()
+        directory = _empty_directory(directory)
+    with Telemetry(directory / "telemetry"), ExitStack() as cleanup:
+        write_json(
+            directory / "telemetry" / "invocation.json",
+            {
+                "workflow": config.name,
+                "input_path": None,
+                "microphone": microphone.device,
+                "realtime_replay": False,
+                "profile": profile,
+            },
+        )
+        session = cleanup.enter_context(open_workflow(config, download=not offline))
+        session.start(output=speech.model.output)
+        with phase("Open microphone"):
+            cleanup.enter_context(microphone)
+        if on_recording is not None:
+            on_recording(microphone)
+        return session.run_stream(
+            microphone,
+            output=output,
+            output_dir=directory,
+            profile=profile,
+            on_update=on_update,
+        )

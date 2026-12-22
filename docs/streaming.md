@@ -26,12 +26,60 @@ uv run --extra streaming scribnic run consultation.wav --workflow nvidia_cpp_str
 uv run scribnic run consultation.wav --workflow whisper_bonsai_streaming --realtime
 ```
 
+## Record from the microphone
+
+```bash
+uv run scribnic run                  # Default microphone, whisper_bonsai_streaming.
+uv run scribnic devices              # List the inputs.
+uv run scribnic run --device "USB"   # A number, a name, or part of a name.
+```
+
+The speech model loads first and the device opens after it, so recording starts when
+the screen says so. **Enter** finishes: audio still waiting is transcribed and then
+the note is written. **Ctrl+C** cancels with exit code 130. Both keep everything
+captured in `runtime/recording-*.wav`, and a cancelled run prints the command that
+turns that file into a note.
+
+The newest words are dimmer because the next window may revise them. With
+`whisper_bonsai_streaming` the first text takes about ten seconds. The screen warns
+when the microphone seems muted, or when more than five seconds of audio wait for
+transcription. Recording needs an interactive terminal; scripts pass a file or use
+the Python API.
+
+Capture uses [miniaudio](https://pypi.org/project/miniaudio/). Its wheels for Linux
+(x86_64 and ARM64), macOS, and Windows need no compiler and no PortAudio. Linux
+needs a running PipeWire or PulseAudio, or ALSA (`libasound2`). On macOS, allow the
+terminal under Privacy & Security > Microphone; without permission macOS delivers
+silence.
+
+```python
+from scribnic import Microphone, open_workflow
+
+with open_workflow("whisper_bonsai_streaming") as session:
+    session.start(output="transcript")  # Load speech before opening the device.
+    with Microphone() as microphone:  # Another thread calls microphone.stop().
+        result = session.run_stream(microphone, output_dir="runs/visit")
+```
+
+| Event | Result |
+| --- | --- |
+| `stop()` | The device closes, queued audio is delivered, and iteration ends |
+| Consumer slower than speech | Audio queues up to 30 minutes (57.6 MB), then `MicrophoneError` |
+| Disconnection, or 5 s without audio | `MicrophoneError` |
+| Whole recording below -60 dBFS | `SilentRecordingError`: a muted microphone must not become a note |
+
+After an error or a cancellation, audio that recognition had not read is still added
+to the saved WAV. Losses inside the operating system are not signalled to
+applications; Scribnic logs a warning when a device delivers clearly less audio than
+the elapsed time.
+
 ## Sources and Python API
 
 `run_stream` takes an iterable of `bytes`: PCM16 little-endian, mono, 16 kHz, in
-whole frames. The source can replay a WAV, read a capture queue, or receive audio
-from another application. Scribnic installs no microphone library; the caller owns
-the device and must be able to stop a blocking source.
+whole frames. The source can be a `Microphone`, replay a WAV, or receive audio from
+another application. The caller owns the source and must be able to stop it when it
+blocks. A source that captures ahead can offer `drain()`, as `Microphone` does, so
+that a run that ends early still saves what was captured.
 
 ```python
 from pathlib import Path
@@ -50,15 +98,18 @@ Use `session.start(output="diarized_transcript")` for diarized NVIDIA. Preloadin
 only the speech step lets the note generator load later.
 
 `on_update` is an optional callback receiving
-`TranscriptUpdate(text, audio_seconds, final)`. Each update replaces the previous
-text rather than appending to it. Whisper may revise the overlap. NVIDIA publishes
-finalized blocks and keeps native deltas in the log, because its contract does not
-identify every revision unambiguously. `final=True` means the input ended.
+`TranscriptUpdate(text, audio_seconds, final, settled)`. Each update replaces the
+previous text rather than appending to it. Whisper may revise the overlap; `settled`
+counts the leading characters that will not change, or is `None` when unknown.
+NVIDIA publishes finalized blocks and keeps native deltas in the log, because its
+contract does not identify every revision unambiguously. `final=True` means the
+input ended.
 
 `cancel` takes a `threading.Event`, checked between input blocks. It cannot unblock
 an external device; that belongs to the capture code. Reading applies consumer
 backpressure and never drops audio silently. A hardware callback must manage its
-own queue or write to disk; it cannot assume Python always keeps pace.
+own queue or write to disk, as `Microphone` does; it cannot assume Python always
+keeps pace.
 
 The run saves `runtime/recording-*.wav`, records it as an `AudioFile` with duration
 and hash, and reuses the usual storage, reports, CPU/RSS sampling, and spans. Audio
@@ -107,5 +158,7 @@ must record how it paces its source. Window/event JSONL files and final response
 are in `runtime/`. Run latency benchmarks without `--profile`.
 
 Checked on WSL/Linux CPU with the same 24 s WAV for diarized NVIDIA and Whisper,
-both followed by Bonsai. That shows execution and artifact generation; quality,
-physical capture, and hours-long stability need their own validation.
+both followed by Bonsai. Live recording was checked there with a simulated device
+that plays a public consultation at real-time pace, and for a few seconds with the
+real WSL microphone. That shows execution and artifact generation; quality, other
+platforms' devices, and hours-long recordings need their own validation.

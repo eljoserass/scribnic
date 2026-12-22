@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from .artifacts import ArtifactKind, StepOutput
 from .audio_stream import PCMRecording, UpdateCallback
-from .config import WorkflowConfig
+from .config import StepConfig, WorkflowConfig
 from .downloads import cache_directory
 from .planning import resolve_plan
 
@@ -20,6 +20,27 @@ class StreamingBackend(Protocol):
     def run_stream(self, source: PCMRecording) -> StepOutput:
         """Consume the input and return the step's declared final artifact."""
         ...
+
+
+def streaming_step(config: WorkflowConfig, output: ArtifactKind) -> StepConfig:
+    """Return the step that consumes live audio to produce an output.
+
+    Raises:
+        ValueError: If the workflow has no such step, before anything is loaded.
+    """
+    plan = resolve_plan(config, "audio", output)
+    if not plan:
+        raise ValueError("Streaming needs a transcript or note output.")
+    step = plan[0].step
+    if (
+        step.backend not in {"openai_transcription", "llama_audio_note"}
+        or step.model.settings.get("mode") != "streaming"
+    ):
+        raise ValueError(
+            f"Workflow {config.name!r} has no streaming audio step; choose one that "
+            "does, such as whisper_bonsai_streaming."
+        )
+    return step
 
 
 def prepare_recording(
@@ -36,15 +57,7 @@ def prepare_recording(
     Opening and closing the recording belong to the execution, after its output
     directory and telemetry have been initialized. No model or file is opened here.
     """
-    plan = resolve_plan(config, "audio", output)
-    if not plan:
-        raise ValueError("Streaming needs a transcript or note output.")
-    step = plan[0].step
-    if (
-        step.backend not in {"openai_transcription", "llama_audio_note"}
-        or step.model.settings.get("mode") != "streaming"
-    ):
-        raise ValueError("The workflow must select a streaming audio step.")
+    streaming_step(config, output)
     directory = (
         Path(output_dir) if output_dir is not None else cache_directory() / "logs"
     )

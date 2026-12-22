@@ -22,6 +22,7 @@ from .config import (
     WorkflowConfig,
     load_workflow,
 )
+from .microphone import InputDevice, Microphone, MicrophoneError, input_devices
 from .storage import load_artifact, save_artifact
 from .workflow import WorkflowRunError, WorkflowSession, open_workflow
 
@@ -33,6 +34,9 @@ __all__ = [
     "ArtifactKind",
     "AudioFile",
     "DiarizedTranscript",
+    "InputDevice",
+    "Microphone",
+    "MicrophoneError",
     "ModelAsset",
     "ModelConfig",
     "Note",
@@ -46,6 +50,7 @@ __all__ = [
     "WorkflowConfig",
     "WorkflowRunError",
     "WorkflowSession",
+    "input_devices",
     "load_artifact",
     "load_workflow",
     "open_workflow",

@@ -24,6 +24,13 @@ see [docs/releasing.md](docs/releasing.md).
   the AI box, shows the transcript as it arrives, and lets the clinician edit, sign,
   copy, and download the note. Plain files, no Node or internet needed. Consultations
   are kept in the browser. See [docs/web_client.md](docs/web_client.md).
+- `scribnic run` without an input file records from the microphone and shows the
+  transcript live. Enter finishes and writes the note; Ctrl+C cancels and keeps the
+  recording. `--device` selects an input, `scribnic devices` lists them, and
+  `--workflow` defaults to `whisper_bonsai_streaming` when recording.
+- Python API: `Microphone`, `input_devices`, and `application.record`.
+  `TranscriptUpdate.settled` says how much of a live transcript will not change.
+- A recording that is silent from start to end fails instead of producing a note.
 
 ### Bug fixes
 
@@ -31,6 +38,10 @@ see [docs/releasing.md](docs/releasing.md).
   builds, so the Bonsai, Qwen, and LFM3 workflows no longer stop with "No packaged
   runtime". These builds need glibc 2.38 or newer (Ubuntu 24.04, Debian 13). They
   use the CPU only.
+
+### Maintenance
+
+- New base dependency: `miniaudio`, with `cffi` and `pycparser`.
 
 ## [0.1.0] - 2026-11-24
 

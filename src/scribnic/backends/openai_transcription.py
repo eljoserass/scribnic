@@ -8,7 +8,7 @@ from typing import BinaryIO
 from uuid import uuid4
 
 from ..artifacts import Artifact, AudioFile, DiarizedTranscript, StepOutput, Transcript
-from ..audio_stream import PCMRecording, wav_chunks
+from ..audio_stream import PCMRecording, SnapshotCallback, wav_chunks
 from ..config import StepConfig
 from ..downloads import PreparedStep, model_provenance
 from ..storage import diagnostic_path, write_json
@@ -100,7 +100,7 @@ class OpenAITranscription:
             return self._file_request(audio, parameters=self._parameters())
 
     def _stream_request(
-        self, chunks: Iterable[bytes], *, on_update: Callable[[str], None] | None = None
+        self, chunks: Iterable[bytes], *, on_update: SnapshotCallback | None = None
     ) -> dict:
         """Select a protocol strategy without changing the resident runtime."""
         settings = self.step.model.settings

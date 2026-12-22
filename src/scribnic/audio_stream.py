@@ -7,6 +7,7 @@ import wave
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from .artifacts import AudioFile
 from .audio import BYTES_PER_SECOND, SAMPLE_RATE
@@ -16,14 +17,27 @@ CHUNK_FRAMES = 3200
 
 @dataclass(frozen=True)
 class TranscriptUpdate:
-    """A replaceable transcript snapshot; final means the input has finished."""
+    """A replaceable transcript snapshot; final means the input has finished.
+
+    `settled` counts the leading characters that later snapshots of the same
+    recording keep unchanged. It is None when the backend cannot tell.
+    """
 
     text: str
     audio_seconds: float
     final: bool = False
+    settled: int | None = None
 
 
 UpdateCallback = Callable[[TranscriptUpdate], None]
+
+
+class SnapshotCallback(Protocol):
+    """How a recognizer reports text; `PCMRecording.notify` adds the audio time."""
+
+    def __call__(self, text: str, *, settled: int | None = None) -> None:
+        """Receive the whole transcript so far and how much of it is settled."""
+        ...
 
 
 def wav_chunks(path: Path, *, realtime: bool = False) -> Iterator[bytes]:
@@ -50,12 +64,22 @@ def wav_chunks(path: Path, *, realtime: bool = False) -> Iterator[bytes]:
             yield chunk
 
 
+@runtime_checkable
+class BufferedSource(Protocol):
+    """A source that captures ahead of its consumer, such as a microphone."""
+
+    def drain(self) -> Iterator[bytes]:
+        """Stop capturing and yield the audio that was never read."""
+        ...
+
+
 class PCMRecording:
     """Own one WAV writer while consuming PCM once, retaining no audio history.
 
     The producer supplies frame-aligned mono PCM16 at 16 kHz. Blocking device
     capture and its shutdown belong to the caller. Cancel between incoming
-    chunks with the supplied event; no audio is silently dropped.
+    chunks with the supplied event; no audio is silently dropped. When a run ends
+    early, audio that a `BufferedSource` had already captured is saved too.
     """
 
     def __init__(
@@ -98,33 +122,47 @@ class PCMRecording:
             raise ValueError("A PCM recording must be open and consumed only once.")
         self._used = True
         for chunk in self.chunks:
-            if self.cancel is not None and self.cancel.is_set():
-                raise InterruptedError("Audio input was cancelled.")
             if not isinstance(chunk, bytes) or len(chunk) % 2:
                 raise ValueError("PCM chunks must contain complete PCM16 frames.")
             for offset in range(0, len(chunk), CHUNK_FRAMES * 2):
                 # A capture source may yield a large block: stop between its parts.
                 if self.cancel is not None and self.cancel.is_set():
+                    if isinstance(self.chunks, BufferedSource):
+                        self._write(chunk[offset:])
                     raise InterruptedError("Audio input was cancelled.")
                 block = chunk[offset : offset + CHUNK_FRAMES * 2]
-                self._writer.writeframesraw(block)
-                self.bytes_received += len(block)
+                self._write(block)
                 yield block
         if not self.bytes_received:
             raise ValueError("Audio input is empty.")
 
+    def _write(self, pcm: bytes) -> None:
+        """Append PCM to the recording and count it."""
+        self._writer.writeframesraw(pcm)
+        self.bytes_received += len(pcm)
+
     def finish(self) -> AudioFile:
         """Close the writer and return a reusable audio artifact, including on error."""
         if self._writer is not None:
+            if isinstance(self.chunks, BufferedSource):
+                for chunk in self.chunks.drain():
+                    self._write(chunk)
             self._writer.close()
             self._writer = None
             with self.path.open("rb") as audio:
                 self._sha256 = hashlib.file_digest(audio, "sha256").hexdigest()
         return AudioFile(self.path, SAMPLE_RATE, self.duration, self._sha256)
 
-    def notify(self, text: str, *, final: bool = False) -> None:
+    def notify(
+        self, text: str, *, final: bool = False, settled: int | None = None
+    ) -> None:
         """Deliver a transcript snapshot without owning any terminal presentation."""
         if self.on_update is not None:
             self.on_update(
-                TranscriptUpdate(text, audio_seconds=self.duration, final=final)
+                TranscriptUpdate(
+                    text,
+                    audio_seconds=self.duration,
+                    final=final,
+                    settled=len(text) if final else settled,
+                )
             )

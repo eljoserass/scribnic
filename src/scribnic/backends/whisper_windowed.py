@@ -7,11 +7,12 @@ import re
 import wave
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import takewhile
 from pathlib import Path
 from typing import TextIO
 
 from ..artifacts import TextSegment
-from ..audio_stream import BYTES_PER_SECOND, SAMPLE_RATE
+from ..audio_stream import BYTES_PER_SECOND, SAMPLE_RATE, SnapshotCallback
 from .transcription_formats import parse_segments
 
 
@@ -98,6 +99,11 @@ def _merge(
     return left + right
 
 
+def _join(segments: list[TextSegment]) -> str:
+    """Render word segments as running text."""
+    return " ".join(segment.text.strip() for segment in segments)
+
+
 class _Recognition:
     """Own transcript stitching and per-window diagnostics for one recording."""
 
@@ -106,7 +112,7 @@ class _Recognition:
         request: Callable[[bytes], dict],
         *,
         log: TextIO,
-        on_update: Callable[[str], None] | None,
+        on_update: SnapshotCallback | None,
     ) -> None:
         """Retain the resident service request function without loading a model."""
         self.request = request
@@ -116,8 +122,14 @@ class _Recognition:
         self.end = 0.0
         self.count = 0
 
-    def process(self, pcm: bytes, *, start_seconds: float) -> None:
-        """Recognize one window and publish a replaceable transcript snapshot."""
+    def process(
+        self, pcm: bytes, *, start_seconds: float, next_start_seconds: float
+    ) -> None:
+        """Recognize one window and publish a replaceable transcript snapshot.
+
+        Reconciliation only touches words that reach into the next window, so the
+        words before the first of those are reported as settled.
+        """
         duration = len(pcm) / BYTES_PER_SECOND
         payload = self.request(_wav_bytes(pcm))
         transcript = parse_segments(payload)
@@ -145,11 +157,16 @@ class _Recognition:
         )
         self.log.flush()
         if self.on_update is not None:
-            self.on_update(self.text())
+            settled = list(
+                takewhile(
+                    lambda segment: segment.end < next_start_seconds, self.segments
+                )
+            )
+            self.on_update(self.text(), settled=len(_join(settled)))
 
     def text(self) -> str:
         """Render the current stitched word segments for diagnostics and callbacks."""
-        return " ".join(segment.text.strip() for segment in self.segments)
+        return _join(self.segments)
 
 
 def transcribe_windows(
@@ -158,7 +175,7 @@ def transcribe_windows(
     request: Callable[[bytes], dict],
     settings: WindowSettings,
     event_path: Path,
-    on_update: Callable[[str], None] | None = None,
+    on_update: SnapshotCallback | None = None,
 ) -> dict:
     """Recognize while PCM arrives, retaining at most one window of audio.
 
@@ -184,13 +201,19 @@ def transcribe_windows(
                 offset += length
                 if len(buffer) == window_bytes:
                     recognition.process(
-                        bytes(buffer), start_seconds=start / BYTES_PER_SECOND
+                        bytes(buffer),
+                        start_seconds=start / BYTES_PER_SECOND,
+                        next_start_seconds=(start + stride) / BYTES_PER_SECOND,
                     )
                     del buffer[:stride]
                     start += stride
         end_seconds = (start + len(buffer)) / BYTES_PER_SECOND
         if buffer and end_seconds > recognition.end + 1 / SAMPLE_RATE:
-            recognition.process(bytes(buffer), start_seconds=start / BYTES_PER_SECOND)
+            recognition.process(
+                bytes(buffer),
+                start_seconds=start / BYTES_PER_SECOND,
+                next_start_seconds=end_seconds,
+            )
         words = [
             {"word": segment.text, "start": segment.start, "end": segment.end}
             for segment in recognition.segments

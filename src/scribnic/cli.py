@@ -1,6 +1,7 @@
 """Typer commands delegate execution to the public API and presentation to Rich."""
 
 import json
+import shlex
 import sys
 from contextlib import redirect_stdout
 from enum import Enum
@@ -10,10 +11,18 @@ from typing import Annotated
 import typer
 
 from . import __version__
-from .application import execute, new_run_directory, setup_workflow
+from .application import (
+    RECORDING_WORKFLOW,
+    execute,
+    new_run_directory,
+    record,
+    setup_workflow,
+)
+from .artifacts import RunResult
 from .config import artifact_kind
+from .microphone import Microphone, SilentRecordingError, input_devices
 from .storage import result_to_dict
-from .terminal import TerminalView, present_result
+from .terminal import RecordingView, TerminalView, present_result
 from .workflow import WorkflowRunError
 
 app = typer.Typer(
@@ -71,13 +80,105 @@ class OutputFormat(str, Enum):
     json = "json"
 
 
+def _require_terminal() -> None:
+    """Reject a recording that nobody could see or finish.
+
+    Raises:
+        typer.BadParameter: If the keyboard or the screen is not a terminal.
+    """
+    if sys.stdin.isatty() and sys.stderr.isatty():
+        return
+    raise typer.BadParameter(
+        "Recording needs an interactive terminal, where Enter finishes it. Pass an "
+        "input file, or use Microphone and run_stream from Python.",
+        param_hint="INPUT_PATH",
+    )
+
+
+def _check_run_options(
+    input_path: Path | None, *, workflow: str | None, device: str | None, realtime: bool
+) -> None:
+    """Reject options that belong to the other kind of input.
+
+    Raises:
+        typer.BadParameter: With the option at fault and what to do instead.
+    """
+    if input_path is None:
+        if realtime:
+            raise typer.BadParameter(
+                "It replays a WAV file, and a recording is always live.",
+                param_hint="--realtime",
+            )
+        _require_terminal()
+        return
+    if workflow is None:
+        raise typer.BadParameter(
+            "An input file needs a workflow.", param_hint="--workflow"
+        )
+    if device is not None:
+        raise typer.BadParameter(
+            "It selects a microphone, and an input file was given.",
+            param_hint="--device",
+        )
+
+
+def _record(
+    view: TerminalView,
+    device: str | None,
+    directory: Path,
+    *,
+    workflow: str,
+    output: OutputKind | None,
+    offline: bool,
+    profile: bool,
+) -> RunResult:
+    """Record from the microphone with the live screen until Enter is pressed."""
+    with RecordingView(view) as recording:
+        return record(
+            Microphone(device),
+            directory,
+            workflow=workflow,
+            output=artifact_kind(output.value) if output is not None else None,
+            offline=offline,
+            profile=profile,
+            on_recording=recording.begin,
+            on_update=recording.update,
+        )
+
+
+def _explain_kept_recording(
+    view: TerminalView, directory: Path, *, workflow: str
+) -> None:
+    """Say where an unfinished recording is and how to process it."""
+    for path in (directory / "runtime").glob("recording-*.wav"):
+        view.console.print(
+            f"The recording is kept. To write its note:\n"
+            f"scribnic run {shlex.quote(str(path))} --workflow {workflow}",
+            markup=False,
+            soft_wrap=True,
+        )
+
+
 @app.command("run")
 def run_command(
     input_path: Annotated[
-        Path, typer.Argument(help="WAV, transcript JSON, or plain text")
-    ],
+        Path | None,
+        typer.Argument(
+            help="WAV, transcript JSON, or plain text; omit it to record live"
+        ),
+    ] = None,
     *,
-    workflow: Annotated[str, typer.Option(help="Preset name, TOML file, or directory")],
+    workflow: Annotated[
+        str | None,
+        typer.Option(
+            help="Preset name, TOML file, or directory. Required with an input file; "
+            f"recordings use {RECORDING_WORKFLOW}",
+        ),
+    ] = None,
+    device: Annotated[
+        str | None,
+        typer.Option(help="Microphone: a number or name from `scribnic devices`"),
+    ] = None,
     output: Annotated[
         OutputKind | None, typer.Option(help="Requested artifact")
     ] = None,
@@ -100,21 +201,37 @@ def run_command(
         bool, typer.Option("--verbose", "-v", help="Show diagnostics")
     ] = False,
 ) -> None:
-    """Generate a note or stop at a configured intermediate artifact."""
+    """Write a note from the microphone, or from an audio or transcript file.
+
+    Without an input file it records until Enter is pressed.
+    """
+    _check_run_options(input_path, workflow=workflow, device=device, realtime=realtime)
+    workflow = workflow or RECORDING_WORKFLOW
     directory = (output_dir or new_run_directory()).expanduser().resolve()
     view = TerminalView(sys.stderr, verbose=verbose)
     try:
         with view, redirect_stdout(sys.stderr):
             view.header(workflow, destination=str(directory))
-            result = execute(
-                workflow,
-                input_path,
-                directory,
-                output=artifact_kind(output.value) if output is not None else None,
-                offline=offline,
-                profile=profile,
-                realtime=realtime,
-            )
+            if input_path is None:
+                result = _record(
+                    view,
+                    device,
+                    directory,
+                    workflow=workflow,
+                    output=output,
+                    offline=offline,
+                    profile=profile,
+                )
+            else:
+                result = execute(
+                    workflow,
+                    input_path,
+                    directory,
+                    output=artifact_kind(output.value) if output is not None else None,
+                    offline=offline,
+                    profile=profile,
+                    realtime=realtime,
+                )
         if output_format == OutputFormat.json:
             print(json.dumps(result_to_dict(result), ensure_ascii=False))
         else:
@@ -124,13 +241,34 @@ def run_command(
     except WorkflowRunError as error:
         view.error(f"Error: {error}")
         view.console.print("Completed artifacts are kept in the output directory.")
+        # Models invent a note from silence, so do not suggest processing it.
+        silent = isinstance(error.__cause__, SilentRecordingError)
+        if input_path is None and not silent:
+            _explain_kept_recording(view, directory, workflow=workflow)
         raise typer.Exit(1) from error
     except (ValueError, OSError, RuntimeError, ImportError) as error:
         view.error(f"Error: {error}")
         raise typer.Exit(1) from error
     except KeyboardInterrupt:
         view.error("Run interrupted.")
+        if input_path is None:
+            _explain_kept_recording(view, directory, workflow=workflow)
         raise typer.Exit(130) from None
+
+
+@app.command("devices")
+def devices_command() -> None:
+    """List the microphones that `run --device` accepts."""
+    try:
+        devices = input_devices()
+    except RuntimeError as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(1) from error
+    if not devices:
+        typer.echo("No microphone found.", err=True)
+        raise typer.Exit(1)
+    for device in devices:
+        typer.echo(f"{device.index}  {device.name}{'  (default)' * device.default}")
 
 
 @app.command("prepare", hidden=True)
