@@ -1,0 +1,700 @@
+/* Legible at arm's length: large text, few colours, ruled lines instead of boxes.
+   Red means one thing only: the microphone is recording. */
+
+:root {
+  color-scheme: light dark;
+  --ground: #edf1f2;
+  --sheet: #ffffff;
+  --ink: #14242b;
+  --quiet: #4a5c65;
+  --rule: #b4c1c7;
+  --field-rule: #6b7e87;
+  --action: #0b4f6c;
+  --on-action: #ffffff;
+  --focus: #0a63c9;
+  --recording: #b3131b;
+  --on-recording: #ffffff;
+  --notice: #dfe8eb;
+  --problem: #ffe7a3;
+  --on-problem: #382800;
+  --danger: #8f1017;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #10181c;
+    --sheet: #182328;
+    --ink: #e4ecee;
+    --quiet: #a9b9c0;
+    --rule: #3b4b53;
+    --field-rule: #7d9099;
+    --action: #86cbe6;
+    --on-action: #06222e;
+    --focus: #8ec5ff;
+    --recording: #c3222b;
+    --on-recording: #ffffff;
+    --notice: #233239;
+    --problem: #4b3900;
+    --on-problem: #ffecb8;
+    --danger: #ff9a9a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font: 112.5%/1.5 system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.recording #app {
+  border: 0.5rem solid var(--recording);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1rem;
+}
+
+h3 {
+  font-size: 0.95rem;
+}
+
+h1:focus {
+  outline: none;
+}
+
+a {
+  color: var(--action);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.boot {
+  max-width: 34rem;
+  margin: 20vh auto 0;
+  padding: 0 1.5rem;
+}
+
+.offscreen {
+  position: fixed;
+  top: 0;
+  left: -100vw;
+}
+
+/* Controls */
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--action);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--action);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--action);
+  color: var(--on-action);
+}
+
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button:disabled {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--quiet);
+  cursor: not-allowed;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  background: var(--notice);
+}
+
+.notice.problem {
+  background: var(--problem);
+  color: var(--on-problem);
+}
+
+.notice .help {
+  color: inherit;
+}
+
+/* Frame */
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.brand {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.box-state {
+  margin-left: auto;
+  color: var(--quiet);
+}
+
+.box-state:not([data-state=""])::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.box-state[data-state="ready"]::before,
+.box-state[data-state="busy"]::before {
+  background: currentcolor;
+}
+
+.reminder {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--recording);
+  color: var(--on-recording);
+}
+
+.reminder a {
+  margin-left: auto;
+  color: inherit;
+  font-weight: 600;
+}
+
+.reminder :focus-visible,
+.band :focus-visible {
+  outline-color: var(--on-recording);
+}
+
+.elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.outlet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.back {
+  font-size: 0.9rem;
+}
+
+/* Connection */
+
+.connect {
+  max-width: 34rem;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  padding-top: 3rem;
+}
+
+.connect form {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.connect label {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.connect label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+  font-weight: 400;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--action);
+}
+
+.connect input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--field-rule);
+  border-radius: 3px;
+  background: var(--sheet);
+}
+
+.connect .buttons {
+  margin: 1rem 0 0.75rem;
+}
+
+/* List */
+
+.list {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.list > button {
+  justify-self: start;
+}
+
+.list h1 {
+  margin-top: 1.5rem;
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+
+.start button {
+  min-height: 4rem;
+  padding: 0.5rem 1.75rem;
+  font-size: 1.15rem;
+}
+
+.start .record {
+  min-width: 14rem;
+  font-size: 1.5rem;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+}
+
+.rows a {
+  display: grid;
+  grid-template-columns: minmax(4rem, auto) 1fr 4.5rem 11rem;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.85rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.rows a:hover {
+  background: var(--sheet);
+}
+
+.rows .time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows .words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows .length {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rows .state {
+  color: var(--quiet);
+}
+
+.rows .state[data-state="done"] {
+  color: var(--action);
+  font-weight: 700;
+}
+
+.rows .state[data-state="recording"] {
+  justify-self: start;
+  padding: 0 0.5rem;
+  background: var(--recording);
+  color: var(--on-recording);
+  font-weight: 700;
+}
+
+summary {
+  padding: 0.75rem 0;
+  cursor: pointer;
+}
+
+/* Consultation */
+
+.consultation,
+.phase {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.consultation {
+  flex: 1;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+}
+
+.heading .back {
+  order: 1;
+  margin-left: auto;
+}
+
+.band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding: 1rem 1.5rem;
+  background: var(--recording);
+  color: var(--on-recording);
+}
+
+.band .label {
+  font-size: 1.75rem;
+}
+
+.band .label::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band .label::before {
+    animation: none;
+  }
+}
+
+.band .elapsed {
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.band .level {
+  flex: 1 1 9rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.meter {
+  display: block;
+  height: 0.9rem;
+  border: 2px solid currentcolor;
+}
+
+.meter .bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: currentcolor;
+}
+
+.band button {
+  border-color: var(--on-recording);
+  color: var(--on-recording);
+}
+
+.band button.finish {
+  min-height: 3.5rem;
+  padding: 0.5rem 2rem;
+  background: var(--on-recording);
+  color: #7d0a10;
+  font-size: 1.25rem;
+}
+
+.band button:disabled {
+  background: transparent;
+  color: var(--on-recording);
+  opacity: 0.65;
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 1.5rem;
+  background: var(--notice);
+}
+
+.progress .step {
+  font-size: 1.5rem;
+}
+
+.progress .step::after {
+  content: "…";
+}
+
+.progress button {
+  margin-left: auto;
+}
+
+/* The two running phases fill the window and scroll the text, not the page. */
+[data-phase="recording"] .phase,
+[data-phase="processing"] .phase {
+  flex: 1;
+}
+
+.transcript,
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.lines {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.lines p + p {
+  margin-top: 0.6rem;
+}
+
+.lines.empty {
+  color: var(--quiet);
+}
+
+[data-phase="recording"] .transcript,
+[data-phase="processing"] .transcript {
+  flex: 1 1 14rem;
+}
+
+[data-phase="recording"] .lines,
+[data-phase="processing"] .lines {
+  flex: 1 1 14rem;
+  height: 14rem;
+  max-width: 44rem;
+  font-size: 1.25rem;
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 2rem;
+}
+
+.sheets .lines {
+  flex: 1 1 24rem;
+  height: 24rem;
+  border-top: 2px solid var(--ink);
+  padding: 0.75rem 0.5rem 0.75rem 0;
+}
+
+.note textarea,
+.signed-text {
+  flex: 1;
+  min-height: 60vh;
+  padding: 1rem;
+  border: 2px solid var(--field-rule);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.note textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.signed-text {
+  border-color: var(--rule);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stamp {
+  padding-left: 0.75rem;
+  border-left: 0.35rem solid var(--action);
+}
+
+.outcome {
+  font-weight: 600;
+}
+
+.data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9rem;
+}
+
+.data h2 {
+  grid-column: 1 / -1;
+}
+
+.data p {
+  margin: 0.15rem 0 0.6rem;
+  color: var(--quiet);
+}
+
+.data button {
+  min-height: 2.75rem;
+}
+
+/* Dialogs */
+
+dialog {
+  max-width: 34rem;
+  padding: 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(8 16 20 / 60%);
+}
+
+dialog h2 {
+  font-size: 1.25rem;
+}
+
+dialog p {
+  margin: 0.75rem 0;
+}
+
+dialog .buttons {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 52rem) {
+  main {
+    padding: 1.25rem 1rem;
+  }
+
+  .sheets {
+    gap: 1.25rem;
+  }
+
+  .rows a {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .rows .length {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .sheets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .note {
+    order: -1;
+  }
+
+  .sheets .lines {
+    height: auto;
+  }
+}

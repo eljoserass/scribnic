@@ -20,6 +20,10 @@ see [docs/releasing.md](docs/releasing.md).
   this machine only by default. See [docs/serve.md](docs/serve.md).
 - `WorkflowSession.interrupt()` kills the session's engines from another thread, so a
   blocked call fails at once.
+- Web page for the clinician in `src/scribnic/web`: starts and stops a recording on
+  the AI box, shows the transcript as it arrives, and lets the clinician edit, sign,
+  copy, and download the note. Plain files, no Node or internet needed. Consultations
+  are kept in the browser. See [docs/web_client.md](docs/web_client.md).
 
 ### Bug fixes
 
