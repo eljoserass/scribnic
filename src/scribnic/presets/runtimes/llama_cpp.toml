@@ -23,6 +23,11 @@ url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b119
 sha256 = "9e44e1a59e971f0de3fbf74fa46355ab48fed7bb51c1c16b56a96c355947f8dd"
 binary = "llama-b11946/llama-server"
 
+[assets.linux-arm64]
+url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b11946-bin-ubuntu-arm64.tar.gz"
+sha256 = "ebdcfe9cd381517c14e08e95de6faab2b67f4572e051ca2627d95ff65c1e2d6b"
+binary = "llama-b11946/llama-server"
+
 [assets.darwin-arm64]
 url = "https://github.com/ggml-org/llama.cpp/releases/download/b11946/llama-b11946-bin-macos-arm64.tar.gz"
 sha256 = "d618da5e7bbb19077f086e6a7e1d77eab55b9bfd481f7531aadada86d13db9ed"
