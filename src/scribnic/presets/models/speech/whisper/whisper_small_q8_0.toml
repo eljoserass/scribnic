@@ -17,7 +17,8 @@ beam_size = 5
 best_of = 5
 temperature = 0.0
 word_timestamps = true
-vad = false
+# Whisper invents text for audio without speech, so detect speech first.
+vad = true
 vad_threshold = 0.5
 vad_min_speech_duration_ms = 250
 vad_min_silence_duration_ms = 100

@@ -15,13 +15,16 @@ from .artifacts import (
     Artifact,
     ArtifactKind,
     AudioFile,
+    DiarizedTranscript,
     RunResult,
     StepOutput,
     StepRecord,
+    Transcript,
 )
 from .audio_stream import SAMPLE_RATE, PCMRecording, UpdateCallback
 from .config import StepConfig, WorkflowConfig, artifact_kind, load_workflow
 from .planning import PlannedStep, resolve_plan, validate_workflow
+from .sound_labels import contains_words
 from .streaming import StreamingBackend
 from .telemetry import trace_id, tracer
 from .telemetry.process_metrics import ResourceMonitor
@@ -55,6 +58,19 @@ class WorkflowRunError(RuntimeError):
     def __init__(self, message: str, result: RunResult):
         super().__init__(message)
         self.result = result
+
+
+class NoSpeechError(WorkflowRunError):
+    """No note was written because the transcript has no words.
+
+    Raised before the note model is called, for recordings and supplied
+    transcripts. `result` keeps the audio and the transcript, which is empty or
+    holds only sound labels such as `[SONIDO DE PUERTA]`.
+    """
+
+
+class _NoWordsError(ValueError):
+    """Tell the execution boundary why a note step was refused."""
 
 
 @dataclass
@@ -203,7 +219,12 @@ class WorkflowSession:
         output_dir: str | Path | None = None,
         profile: bool = False,
     ) -> RunResult:
-        """Produce the requested artifact; supplied transcripts bypass speech."""
+        """Produce the requested artifact; supplied transcripts bypass speech.
+
+        Raises:
+            NoSpeechError: If a note was requested from a transcript without words.
+            WorkflowRunError: If validation, recognition or note generation fails.
+        """
         return self._run(source, output=output, output_dir=output_dir, profile=profile)
 
     def run_stream(
@@ -236,6 +257,7 @@ class WorkflowSession:
 
         Raises:
             ValueError: If the selected workflow cannot consume incremental audio.
+            NoSpeechError: If a note was requested and nobody spoke.
             WorkflowRunError: If input, recognition or note generation fails.
         """
         from .streaming import prepare_recording
@@ -333,7 +355,10 @@ class WorkflowSession:
             self._save_failure(store, result, error)
             if isinstance(error, KeyboardInterrupt):
                 raise
-            raise WorkflowRunError(str(error), result) from error
+            failure = (
+                NoSpeechError if isinstance(error, _NoWordsError) else WorkflowRunError
+            )
+            raise failure(str(error), result) from error
         state.resources = monitor.summary()
         result = state.snapshot("success")
         if store is not None:
@@ -407,7 +432,21 @@ class WorkflowSession:
             state.source = state.input_stream.finish()
             state.artifacts["audio"] = state.source
             return produced
-        return backend.run(state.artifacts[planned.input_kind])
+        source = state.artifacts[planned.input_kind]
+        if planned.step.model.output == "note":
+            self._require_words(source)
+        return backend.run(source)
+
+    @staticmethod
+    def _require_words(source: Artifact) -> None:
+        """Refuse a transcript without words: a note model would invent the visit.
+
+        Direct audio-to-note steps have no transcript to check and are not covered.
+        """
+        if not isinstance(source, (Transcript, DiarizedTranscript)):
+            return
+        if not contains_words(source.text):
+            raise _NoWordsError("No speech was recognized, so no note was written.")
 
     @staticmethod
     def _save_failure(store, result: RunResult, original: BaseException) -> None:
