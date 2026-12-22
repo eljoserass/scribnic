@@ -160,6 +160,9 @@ def _validate_adapter(step: StepConfig) -> None:
     if step.backend == "llama_audio_note":
         _validate_llama_audio(step)
         return
+    if step.backend == "transcribe_cpp":
+        _validate_transcribe_cpp(step)
+        return
     if step.backend == "openai_chat":
         if engine not in {"llama_cpp", "external_endpoint"}:
             raise ValueError("openai_chat needs llama_cpp or external_endpoint.")
@@ -236,6 +239,27 @@ def _validate_llama_audio(step: StepConfig) -> None:
         raise ValueError(
             "llama_audio_note requires server_options.context-shift = false."
         )
+
+
+def _validate_transcribe_cpp(step: StepConfig) -> None:
+    """Require a pinned GGUF, a plain transcript and pieces that can be cut."""
+    if (
+        step.runtime.engine != "transcribe_cpp"
+        or step.model.inputs != ("audio",)
+        or step.model.output != "transcript"
+    ):
+        raise ValueError(
+            "transcribe_cpp requires its own runtime and Audio -> Transcript."
+        )
+    if not step.model.filename or not step.model.filename.endswith(".gguf"):
+        raise ValueError("transcribe_cpp requires a GGUF model file.")
+    if step.model.settings.get("mode", "streaming") not in {"offline", "streaming"}:
+        raise ValueError("Speech mode must be offline or streaming.")
+    from .backends.speech_pieces import PieceSettings
+
+    PieceSettings.read(step.model.settings)
+    gap = step.model.settings.get("sentence_gap_seconds", 1.0)
+    _validate_number(step, "sentence_gap_seconds", gap, integer=False, allow_zero=False)
 
 
 def _validate_encoder_context(step: StepConfig) -> None:

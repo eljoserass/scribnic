@@ -1,0 +1,20 @@
+# License: OpenMDW-1.1. Trained by NVIDIA; converted to GGUF by the authors of
+# transcribe.cpp. 25 European languages, with punctuation.
+# Source: https://huggingface.co/handy-computer/nemotron-labs-unified-asr-0.6b-gguf
+name = "nemotron-labs-unified-asr-0.6b.q8_0"
+inputs = ["audio"]
+output = "transcript"
+repository = "handy-computer/nemotron-labs-unified-asr-0.6b-gguf"
+revision = "b4e9896606dea32ab54d35ad8751e54864fb1af2"
+filename = "nemotron-labs-unified-asr-0.6b-Q8_0.gguf"
+sha256 = "53af479a0b724cf53a4c60931bac1808f5cee6d3c0fe52bbd29a310ad8fd662c"
+quantization = "Q8_0"
+
+[settings]
+language = "es"
+mode = "streaming"
+# Text appears after each piece, cut at the first pause after the minimum. Longer
+# pieces are slightly more accurate: 8 and 20 lowered word errors from 2.9% to 2.6%.
+min_piece_seconds = 4
+max_piece_seconds = 10
+sentence_gap_seconds = 1.0

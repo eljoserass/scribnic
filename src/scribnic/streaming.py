@@ -33,12 +33,13 @@ def streaming_step(config: WorkflowConfig, output: ArtifactKind) -> StepConfig:
         raise ValueError("Streaming needs a transcript or note output.")
     step = plan[0].step
     if (
-        step.backend not in {"openai_transcription", "llama_audio_note"}
+        step.backend
+        not in {"openai_transcription", "transcribe_cpp", "llama_audio_note"}
         or step.model.settings.get("mode") != "streaming"
     ):
         raise ValueError(
             f"Workflow {config.name!r} has no streaming audio step; choose one that "
-            "does, such as whisper_bonsai_streaming."
+            "does, such as nemotron_bonsai_streaming."
         )
     return step
 

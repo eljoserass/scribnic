@@ -303,7 +303,7 @@ def serve_command(
     *,
     workflow: Annotated[
         str, typer.Option(help="Preset name, TOML file, or directory")
-    ] = "whisper_bonsai_streaming",
+    ] = "nemotron_bonsai_streaming",
     host: Annotated[
         str, typer.Option(help="Address to listen on; 0.0.0.0 accepts other computers")
     ] = "127.0.0.1",

@@ -1,0 +1,10 @@
+# transcribe.cpp runs inside Scribnic: its Python package brings the engine.
+# device: "cpu", or "auto" to use a graphics card. The Mali of an RK3588 runs out of
+# memory with it, so it is not chosen by default.
+# threads: 4, or only the fast cores when the processor mixes fast and slow ones.
+name = "transcribe.cpp"
+engine = "transcribe_cpp"
+
+[settings]
+device = "cpu"
+threads = 4
