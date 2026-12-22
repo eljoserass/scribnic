@@ -613,7 +613,7 @@ summary {
   border-left: 0.35rem solid var(--action);
 }
 
-.outcome:not(:empty) {
+.outcome {
   font-weight: 600;
 }
 

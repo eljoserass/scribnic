@@ -83,7 +83,6 @@ const es = {
         "activará solo.",
       offline: "Las notas guardadas en este navegador se pueden abrir y firmar igual.",
       retrying: "Se vuelve a intentar cada pocos segundos.",
-      unauthorized: "Escribe el código de nuevo",
       otherConsultation:
         "El box está grabando o procesando una consulta que no se empezó en este " +
         "navegador.",
@@ -123,6 +122,8 @@ const es = {
     lost:
       "Se ha perdido la conexión con el box. El box sigue grabando. Reconectando…",
     lostHelp: "Si se ha apagado, la grabación se ha cortado: comprueba que está encendido.",
+    elsewhere: (address) =>
+      `Esta consulta empezó en el box ${address} y la página no está conectada a él.`,
     returnToIt: "Volver a la consulta",
   },
 

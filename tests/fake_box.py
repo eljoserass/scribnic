@@ -40,11 +40,11 @@ DIALOGUE = (
     "Enalapril de diez, por la tensión, desde hace dos meses. Alergias, ninguna.",
     "¿Fuma o ha fumado?",
     "Lo dejé hace ocho años.",
-    "Voy a auscultarla. Respire hondo. Otra vez. Muy bien, los pulmones suenan limpios.",  # noqa: E501
+    "Voy a auscultarla. Respire hondo. Muy bien, los pulmones suenan limpios.",
     "La saturación está en noventa y ocho y no tiene fiebre.",
     "El enalapril a veces da tos. Vamos a cambiarlo por losartán de cincuenta.",
     "¿Y si no se me quita?",
-    "Si en tres semanas sigue igual, o antes si aparece fiebre o ahogo, vuelva y pedimos una radiografía.",  # noqa: E501
+    "Vuelva en tres semanas, o antes si aparece fiebre, y pedimos una radiografía.",
 )
 NOTE = """Motivo de consulta
 Tos de diez días de evolución.
@@ -523,7 +523,9 @@ def main() -> None:
                 input()
                 box.set_offline(not box.offline)
                 print("Network cut." if box.offline else "Network restored.")
-        except (KeyboardInterrupt, EOFError):
+        except EOFError:  # No terminal: serve until the process is killed.
+            threading.Event().wait()
+        except KeyboardInterrupt:
             print("Stopped.")
 
 

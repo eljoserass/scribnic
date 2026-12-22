@@ -85,7 +85,7 @@ export class ConsultationScreen {
     }, bar);
     const finish = h("button", { type: "button", class: "finish" }, text.finish);
     const cancel = this.#cancelButton(text.cancel);
-    const lost = h("p", { class: "notice", role: "status", hidden: true });
+    const lost = h("p", { class: "notice problem", role: "status", hidden: true });
     const silent = h("p", { class: "notice", role: "status", hidden: true }, text.noTextYet);
     let finishing = false;
     finish.onclick = async () => {
@@ -106,7 +106,7 @@ export class ConsultationScreen {
       finish.disabled = !connected || finishing;
       cancel.disabled = !connected;
       setText(finish, finishing ? text.finishing : text.finish);
-      setMessage(lost, connected ? "" : `${text.lost} ${text.lostHelp}`);
+      setMessage(lost, this.#connectionProblem(record, `${text.lost} ${text.lostHelp}`));
       const wordless = record.transcript.trim() === "";
       silent.hidden = !wordless || record.audioSeconds < EXPECT_TEXT_AFTER_SECONDS;
     };
@@ -124,12 +124,12 @@ export class ConsultationScreen {
   #processing() {
     const text = strings.processing;
     const step = h("strong", { class: "step", role: "status" });
-    const lost = h("p", { class: "notice", role: "status", hidden: true });
+    const lost = h("p", { class: "notice problem", role: "status", hidden: true });
     const cancel = this.#cancelButton(text.cancel);
     this.#updatePhase = (record) => {
       const connected = this.#session.connectionOf(this.#id) === "live";
       setText(step, text[record.status] ?? record.status);
-      setMessage(lost, connected ? "" : text.lost);
+      setMessage(lost, this.#connectionProblem(record, text.lost));
       cancel.disabled = !connected;
     };
     const progress = h("section", { class: "progress" }, step,
@@ -206,13 +206,20 @@ export class ConsultationScreen {
           h("h2", {}, text.title),
           h("p", { class: "stamp" },
             h("strong", {}, text.signed(dayAndTime(signature.signedAt))), ` ${text.locked}`),
-          h("div", { class: "signed-text", tabIndex: 0 }, signature.text),
           h("div", { class: "buttons" }, ...buttons,
             h("button", { type: "button", class: "secondary", onclick: reopen }, text.reopen)),
           outcome,
-          h("p", { class: "help" }, text.notSent)),
+          h("p", { class: "help" }, text.notSent),
+          h("div", { class: "signed-text", tabIndex: 0 }, signature.text)),
       ),
     ];
+  }
+
+  #connectionProblem(record, whenLost) {
+    if (this.#session.isElsewhere(record)) {
+      return strings.recording.elsewhere(record.boxAddress);
+    }
+    return this.#session.connectionOf(this.#id) === "live" ? "" : whenLost;
   }
 
   #cancelButton(label) {
@@ -305,9 +312,10 @@ class DataSection {
   }
 
   update(record) {
-    const live = this.#session.connectionOf(this.#id) === "live";
     const active = Boolean(record) && !isTerminal(record.status);
-    this.element.hidden = !record || (active && live);
+    // One left running on a box that is gone for good can still be deleted here.
+    const stranded = active && this.#session.isElsewhere(record);
+    this.element.hidden = !record || (active && !stranded);
     if (!record) return;
     this.#deleteFromBox.hidden = !record.onBox || active;
     this.#deleteFromBox.disabled = !this.#session.client;

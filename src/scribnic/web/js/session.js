@@ -14,6 +14,7 @@ import { follow } from "./follow.js";
 import { Store } from "./store.js";
 
 const POLL_MS = 3000;
+const UNSAVED_KEY = "scribnic.unsaved";
 
 /**
  * Owns the store, the connection to one box, and the streams being followed. It
@@ -33,11 +34,14 @@ export class Session extends EventTarget {
   #follows = new Map();
   #absent = new Set();
   #poll = 0;
+  #unsaved = new Map();
 
   /** Opens the stored consultations and resumes the remembered connection. */
   static async open() {
     const session = new Session();
     session.#store = await Store.open();
+    await session.#recoverUnsaved();
+    addEventListener("pagehide", () => session.#keepUnsaved());
     session.#store.onOtherTab((id) => session.#reload(id));
     for (const record of await session.#store.all()) {
       session.records.set(record.id, record);
@@ -60,6 +64,11 @@ export class Session extends EventTarget {
   /** How a consultation is being followed: `live`, `lost`, or `connecting`. */
   connectionOf(id) {
     return this.#follows.get(id)?.connection ?? "lost";
+  }
+
+  /** Whether it is running on a box this page is not connected to. */
+  isElsewhere({ id, boxAddress }) {
+    return !this.#follows.has(id) && boxAddress !== this.client?.address;
   }
 
   inputLevelOf(id) {
@@ -127,8 +136,11 @@ export class Session extends EventTarget {
     this.#changed();
   }
 
-  editNote(id, text) {
-    return this.#change(id, (record) => editNote(record, text, now()));
+  async editNote(id, text) {
+    const edit = { text, at: now() };
+    this.#unsaved.set(id, edit);
+    await this.#change(id, (record) => editNote(record, edit.text, edit.at));
+    if (this.#unsaved.get(id) === edit) this.#unsaved.delete(id);
   }
 
   sign(id, text) {
@@ -139,15 +151,39 @@ export class Session extends EventTarget {
     return this.#change(id, (record) => reopen(record, now()), "strict");
   }
 
+  /**
+   * Leaves the last keystrokes where the next visit finds them. A closing page
+   * abandons unfinished IndexedDB writes; localStorage writes at once.
+   */
+  #keepUnsaved() {
+    if (this.#unsaved.size === 0) return;
+    localStorage.setItem(UNSAVED_KEY, JSON.stringify([...this.#unsaved]));
+  }
+
+  async #recoverUnsaved() {
+    const kept = JSON.parse(localStorage.getItem(UNSAVED_KEY) ?? "[]");
+    for (const [id, { text, at }] of kept) {
+      const recover = (record) =>
+        record.signature || record.savedAt > at ? record : editNote(record, text, at);
+      if (await this.#store.get(id)) await this.#store.update(id, recover);
+    }
+    localStorage.removeItem(UNSAVED_KEY);
+  }
+
   /** Talks to another box, or to none, from now on. */
   #use(client) {
     for (const id of [...this.#follows.keys()]) this.#stopFollowing(id);
     this.#absent.clear();
     this.client = client;
     this.box = { state: "connecting", active: null, detail: "" };
-    this.#poll += 1;
-    if (client) this.#pollStatus(this.#poll);
+    this.#restartPolling();
     this.#changed();
+  }
+
+  /** Asks for the status now, ignoring any answer still on its way. */
+  #restartPolling() {
+    this.#poll += 1;
+    if (this.client) this.#pollStatus(this.#poll);
   }
 
   /** Asks for the status every few seconds until another poll replaces it. */
@@ -179,6 +215,7 @@ export class Session extends EventTarget {
 
   #begin(remote) {
     this.#absent.delete(remote.id);
+    this.box = { state: "busy", active: remote.id, detail: "" };
     this.#receive(remote);
     this.#follow(remote.id);
     return remote.id;
@@ -215,6 +252,7 @@ export class Session extends EventTarget {
     this.#follows.delete(id);
     if (outcome === "not_found") await this.#notFound(id);
     if (outcome === "unauthorized") this.#boxFailed({ kind: outcome });
+    this.#restartPolling();
     this.#changed();
   }
 

@@ -11,6 +11,13 @@ see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Features
+
+- Web page for the clinician in `src/scribnic/web`: starts and stops a recording on
+  the AI box, shows the transcript as it arrives, and lets the clinician edit, sign,
+  copy, and download the note. Plain files, no Node or internet needed. Consultations
+  are kept in the browser. See [docs/web_client.md](docs/web_client.md).
+
 ## [0.1.0] - 2026-11-24
 
 First tagged release. It summarizes development from 2026-09-25 to 2026-11-24.
