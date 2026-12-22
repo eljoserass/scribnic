@@ -25,16 +25,19 @@ def serve(handler):
 
 
 @contextmanager
-def note_server(*, models=None, content=NOTE, finish_reason="stop"):
+def note_server(
+    *, models=None, content=NOTE, finish_reason="stop", usage=None, error=None
+):
+    """Serve one fixed note, or an error object with its "code" as HTTP status."""
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
-        def respond(self, value):
+        def respond(self, value, status=200):
             payload = json.dumps(value).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -60,6 +63,9 @@ def note_server(*, models=None, content=NOTE, finish_reason="stop"):
             requests.append(
                 json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             )
+            if error is not None:
+                self.respond({"error": error}, status=error["code"])
+                return
             self.respond(
                 {
                     "id": "test",
@@ -73,6 +79,7 @@ def note_server(*, models=None, content=NOTE, finish_reason="stop"):
                             "message": {"role": "assistant", "content": content},
                         }
                     ],
+                    "usage": usage,
                 }
             )
 

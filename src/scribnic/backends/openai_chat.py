@@ -11,8 +11,10 @@ from ..telemetry import tracer
 from .connection import OpenAIConnection
 
 if TYPE_CHECKING:
-    from openai import OpenAI
+    from openai import APIStatusError, OpenAI
     from openai.types.chat import ChatCompletion
+
+DEFAULT_MAX_TOKENS = 2048
 
 
 class OpenAIChat:
@@ -23,6 +25,7 @@ class OpenAIChat:
         self.step = step
         self.connection = OpenAIConnection(step, prepared)
         self.model = str(step.model.settings.get("served_model", step.model.name))
+        self.max_tokens = int(step.model.settings.get("max_tokens", DEFAULT_MAX_TOKENS))
 
     @property
     def client(self) -> "OpenAI | None":
@@ -46,13 +49,18 @@ class OpenAIChat:
         self.connection.check_model(self.model)
 
     def _request(self, conversation: str) -> dict[str, object]:
-        """Build a bounded note request with explicit model sampling settings."""
+        """Build a note request with explicit model sampling settings.
+
+        The model context limits the input, and the server checks it with its own
+        tokenizer. The optional max_input_chars setting adds a cap in characters.
+        """
         settings = self.step.model.settings
-        maximum = int(settings.get("max_input_chars", 12000))
-        if len(conversation) > maximum:
+        maximum = settings.get("max_input_chars")
+        if maximum is not None and len(conversation) > maximum:
             raise ValueError(
-                f"Transcript has {len(conversation)} characters; limit is {maximum}. "
-                "Nothing was truncated. Change the workflow model settings."
+                f"Transcript has {len(conversation)} characters; max_input_chars is "
+                f"{maximum}. Nothing was truncated. Raise or remove max_input_chars "
+                f"in [steps.{self.step.name}.model_settings]."
             )
         request = {
             "model": self.model,
@@ -60,7 +68,7 @@ class OpenAIChat:
                 {"role": "system", "content": note_instruction(self.step)},
                 {"role": "user", "content": "TRANSCRIPCIÓN:\n" + conversation},
             ],
-            "max_tokens": int(settings.get("max_tokens", 768)),
+            "max_tokens": self.max_tokens,
         }
         for key in (
             "temperature",
@@ -82,7 +90,7 @@ class OpenAIChat:
 
     def run(self, source: Artifact) -> StepOutput:
         """Generate from supplied text, loading a deferred service only when needed."""
-        from openai import OpenAIError
+        from openai import APIStatusError, APITimeoutError, OpenAIError
 
         if not isinstance(source, (Transcript, DiarizedTranscript)):
             raise ValueError(
@@ -99,6 +107,16 @@ class OpenAIChat:
                 attributes={"scribnic.model.name": self.step.model.name},
             ):
                 response = self.client.chat.completions.create(**request)
+        except APITimeoutError as error:
+            raise ValueError(
+                "The note was not finished within the request timeout. Raise timeout "
+                f"in [steps.{self.step.name}.runtime_settings]."
+            ) from error
+        except APIStatusError as error:
+            message = (
+                self._oversize_message(error) or f"Note generation failed: {error}"
+            )
+            raise ValueError(message) from error
         except OpenAIError as error:
             raise ValueError(f"Note generation failed: {error}") from error
         note = self._content(response)
@@ -117,16 +135,58 @@ class OpenAIChat:
         """Expose only the service processes owned by this session."""
         return self.connection.runtime.process_ids()
 
-    @staticmethod
-    def _content(response: "ChatCompletion") -> str:
-        """Reject missing, truncated or thinking output rather than accepting a partial note."""
+    def _context_advice(self, needed_tokens: int) -> str:
+        """Name the setting that makes room for an input and its longest note."""
+        if self.step.runtime.engine == "external_endpoint":
+            return (
+                f"Serve the model with a context of at least {needed_tokens} tokens; "
+                "this endpoint is not started by Scribnic."
+            )
+        return (
+            f"Set context_size to at least {needed_tokens} in "
+            f"[steps.{self.step.name}.runtime_settings]; memory use grows with it."
+        )
+
+    def _oversize_message(self, error: "APIStatusError") -> str | None:
+        """Explain a rejected oversize input, or return None for any other failure.
+
+        llama-server refuses a prompt that does not fit its context before
+        generating, and reports both token counts.
+        """
+        body = error.body if isinstance(error.body, dict) else {}
+        if body.get("type") != "exceed_context_size_error":
+            return None
+        prompt_tokens = int(body["n_prompt_tokens"])
+        return (
+            f"The transcript is too long for the model context: the request needs "
+            f"{prompt_tokens} tokens and the context holds {body['n_ctx']}. Nothing "
+            "was truncated and no note was generated. "
+            + self._context_advice(prompt_tokens + self.max_tokens)
+        )
+
+    def _length_message(self, response: "ChatCompletion") -> str:
+        """Tell a full context from a reached output limit in an incomplete note."""
+        usage = response.usage
+        if usage is not None and usage.completion_tokens < self.max_tokens:
+            return (
+                "The note filled the model context before it ended "
+                f"({usage.prompt_tokens} input and {usage.completion_tokens} output "
+                "tokens); incomplete note rejected. "
+                + self._context_advice(usage.prompt_tokens + self.max_tokens)
+            )
+        return (
+            f"The note reached its output limit of {self.max_tokens} tokens; "
+            "incomplete note rejected. Raise max_tokens in "
+            f"[steps.{self.step.name}.model_settings] unless the text is repeating."
+        )
+
+    def _content(self, response: "ChatCompletion") -> str:
+        """Reject missing, truncated or thinking output instead of a partial note."""
         if not response.choices:
             raise ValueError("The note model returned no choices.")
         choice = response.choices[0]
         if choice.finish_reason == "length":
-            raise ValueError(
-                "The note reached its output limit; incomplete note rejected."
-            )
+            raise ValueError(self._length_message(response))
         text = choice.message.content
         if not text or not text.strip():
             raise ValueError("The note model returned an empty response.")

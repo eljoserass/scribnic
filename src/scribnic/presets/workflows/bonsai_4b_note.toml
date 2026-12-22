@@ -12,6 +12,3 @@ template = "soap_es"
 # Use Prism's recommended non-thinking sampling profile.
 [steps.note.model_settings]
 temperature = 0.7
-
-[steps.note.runtime_settings]
-context_size = 8192

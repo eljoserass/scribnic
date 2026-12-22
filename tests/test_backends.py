@@ -120,6 +120,90 @@ class HTTPBackendTests(unittest.TestCase):
                 backend.close()
         self.assertFalse(requests)
 
+    def test_an_hour_of_speech_reaches_the_model_whole(self) -> None:
+        """No preset caps the input, and the request carries every turn."""
+        turns = tuple(
+            SpeakerSegment(f"Turno {number}: noto palpitaciones al subir.", "S01")
+            for number in range(1500)
+        )
+        with note_server() as (url, requests):
+            backend = OpenAIChat(http_step(url), PreparedStep(Path("unused")))
+            try:
+                result = backend.run(DiarizedTranscript(turns))
+            finally:
+                backend.close()
+        self.assertEqual(result.artifact.text, NOTE)
+        content = requests[0]["messages"][1]["content"]
+        self.assertGreater(len(content.split()), 9000)
+        for number in range(1500):
+            self.assertIn(f"Turno {number}:", content)
+
+    def test_input_beyond_the_context_names_the_setting_to_change(self) -> None:
+        """A refused prompt reports both token counts and a sufficient context."""
+        error = {
+            "code": 400,
+            "type": "exceed_context_size_error",
+            "message": "the request exceeds the available context size",
+            "n_prompt_tokens": 40000,
+            "n_ctx": 32768,
+        }
+        with note_server(error=error) as (url, requests):
+            backend = OpenAIChat(http_step(url), PreparedStep(Path("unused")))
+            llama = load_workflow("bonsai_note").steps[0].runtime
+            try:
+                with self.assertRaisesRegex(ValueError, "not started by Scribnic"):
+                    backend.run(Transcript.from_text("hello"))
+                backend.step = replace(backend.step, runtime=llama)
+                with self.assertRaises(ValueError) as caught:
+                    backend.run(Transcript.from_text("hello"))
+            finally:
+                backend.close()
+        message = str(caught.exception)
+        for expected in ("40000", "32768", "Nothing was truncated", "context_size"):
+            self.assertIn(expected, message)
+        self.assertIn(str(40000 + backend.max_tokens), message)
+        self.assertEqual(len(requests), 2)
+
+    def test_incomplete_notes_tell_a_full_context_from_the_output_limit(self) -> None:
+        """The two causes of an incomplete note need different settings."""
+        for completion_tokens, setting in ((100, "context_size"), (2048, "max_tokens")):
+            usage = {
+                "prompt_tokens": 32668,
+                "completion_tokens": completion_tokens,
+                "total_tokens": 32668 + completion_tokens,
+            }
+            with note_server(finish_reason="length", usage=usage) as (url, _):
+                backend = OpenAIChat(http_step(url), PreparedStep(Path("unused")))
+                llama = load_workflow("bonsai_note").steps[0].runtime
+                backend.start()
+                backend.step = replace(backend.step, runtime=llama)
+                try:
+                    with (
+                        self.subTest(setting=setting),
+                        self.assertRaisesRegex(ValueError, setting),
+                    ):
+                        backend.run(Transcript.from_text("hello"))
+                finally:
+                    backend.close()
+
+    def test_note_steps_reject_context_shift(self) -> None:
+        """Context shifting would drop part of the transcript without an error."""
+        for name in ("bonsai_note", "qwen35_4b_q4_k_m_note"):
+            config = load_workflow(name)
+            step = config.steps[0]
+            self.assertIs(
+                step.runtime.settings["server_options"]["context-shift"], False
+            )
+            settings = step.runtime.settings | {
+                "server_options": {"context-shift": True}
+            }
+            shifted = replace(step, runtime=replace(step.runtime, settings=settings))
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(ValueError, "silently discards"),
+            ):
+                open_workflow(replace(config, steps=(shifted,)), prepare=False)
+
 
 class PreparationTests(unittest.TestCase):
     def test_cached_downloads_verify_the_checksum_without_network(self):

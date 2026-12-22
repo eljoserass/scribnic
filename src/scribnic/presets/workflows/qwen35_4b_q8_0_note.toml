@@ -12,6 +12,3 @@ template = "soap_es"
 # Keep the comparison deterministic with the shared SOAP template and token budget.
 [steps.note.model_settings]
 temperature = 0.0
-
-[steps.note.runtime_settings]
-context_size = 8192

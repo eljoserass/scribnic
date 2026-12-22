@@ -165,6 +165,12 @@ def _validate_adapter(step: StepConfig) -> None:
             raise ValueError("openai_chat needs llama_cpp or external_endpoint.")
         if step.template is None and step.instruction is None:
             raise ValueError(f"Note step {step.name!r} needs a note template.")
+        options = step.runtime.settings.get("server_options", {})
+        if options.get("context-shift", False) is not False:
+            raise ValueError(
+                f"Note step {step.name!r} requires server_options.context-shift = "
+                "false: shifting silently discards part of the transcript."
+            )
         return
     if step.backend == "moss_transcribe_diarize":
         if engine != "transformers":

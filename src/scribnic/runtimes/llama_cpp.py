@@ -71,7 +71,7 @@ class LlamaServer(ManagedServer):
             "--port",
             str(port),
             "-c",
-            str(options.get("context_size", 8192)),
+            str(options.get("context_size", 32768)),
             "-np",
             "1",
             "-ngl",
