@@ -11,6 +11,25 @@ see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- Consultations of about one hour now produce a note. The 12,000-character limit is
+  gone from every text note preset; the model context is the limit, and
+  `max_input_chars` remains as an optional cap.
+- A transcript that does not fit the context fails with the tokens it needs and the
+  `context_size` to set. Nothing is truncated: note steps reject `context-shift = true`.
+- An incomplete note now says whether the context or `max_tokens` ran out, and a
+  timeout names the setting to raise.
+
+### Changes
+
+- Text note workflows use a 32,768-token context (was 8,192), up to 2,048 output
+  tokens (was 768), and a 1,800-second request timeout (was 120 for Bonsai and 600 for
+  the rest). This takes 0.3 to 0.8 GB more memory. Notes for short transcripts did not
+  change in six before-and-after runs.
+- Small models leave out or distort much of a one-hour consultation; see
+  [long consultations](docs/note_models.md#long-consultations).
+
 ## [0.1.0] - 2026-11-24
 
 First tagged release. It summarizes development from 2026-09-25 to 2026-11-24.

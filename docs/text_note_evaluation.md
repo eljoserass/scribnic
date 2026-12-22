@@ -17,7 +17,7 @@ CPU with six threads.
 Settings: `soap_es` template, seed 42, context 8192, each author's sampling
 profile (see [note models](note_models.md#comparison-conditions)). The experimental
 limit was 2048 tokens with a 250-word request; every answer finished under 768
-tokens, the preset limit. Neither input nor output was truncated.
+tokens, the preset limit at the time. Neither input nor output was truncated.
 
 ## Results
 

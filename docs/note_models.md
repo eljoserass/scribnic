@@ -78,9 +78,6 @@ source = "speech"
 
 [steps.note.model_settings]
 temperature = 0.0
-
-[steps.note.runtime_settings]
-context_size = 8192
 ```
 
 For LFM3, keep the workflow's `thinking = true` together with its `server_options`
@@ -90,11 +87,73 @@ closed block produced an orphan `</think>` with b11946. Override tables replace 
 whole table. The client still rejects thinking tags in the final content rather
 than stripping them.
 
+## Long consultations
+
+The model context is what limits a transcript. All text note workflows use 32,768
+tokens. That holds about one hour of speech together with the longest allowed note.
+
+**How the size was chosen.** Tokens were counted with llama-server's own tokenizer:
+
+| Transcript | Tokens per word |
+| --- | ---: |
+| 57 English consultations (PriMock57) | 1.66 on average, 1.87 at most |
+| The same 57 in Spanish | 1.87 on average, 2.13 at most |
+
+These are Bonsai and Qwen figures, speaker labels included; LFM3 reaches 2.19. One
+hour at 150 to 170 words per minute is then 15,000 to 23,000 tokens, plus 285 for the
+instructions and up to 2,048 for the note.
+
+**What it costs in memory.** Peak llama-server RSS on Linux x86_64, CPU only:
+
+| Model | Context 8,192 | Context 32,768 |
+| --- | ---: | ---: |
+| Bonsai 2 2B | 1.38 GB | 1.69 GB |
+| Bonsai 2 4B | 2.95 GB | 3.77 GB |
+| Qwen3.5-4B Q4_K_M | 4.79 GB | 5.61 GB |
+
+Memory is reserved at startup, so short consultations pay for it too. To save it,
+set a smaller context in the workflow:
+
+```toml
+[steps.note.runtime_settings]
+context_size = 8192
+```
+
+**When a transcript does not fit**, the run stops with an error that gives the tokens
+needed and the `context_size` to set. Nothing is truncated, and note steps refuse
+`context-shift = true`. `max_input_chars` in `[steps.note.model_settings]` is an
+optional extra cap; no preset sets it.
+
+**What a one-hour note misses.** We wrote one Spanish consultation of 8,526 words
+(15,198 tokens with the prompt) and placed six facts at known positions. One run per
+model, on a laptop CPU with six threads that other jobs were also using:
+
+| Fact (position in the transcript) | Bonsai 2B | Bonsai 4B | Qwen3.5-4B Q4_K_M |
+| --- | --- | --- | --- |
+| Amoxicillin allergy (4%) | Missing | Missing | Kept |
+| HbA1c 8.3% (15%) | Missing | Missing | Kept |
+| Fall in the shower three weeks ago (27%) | Missing | Missing | Kept |
+| Sister with colon cancer at 52 (52%) | Missing | Missing | Partial: no age |
+| Blood pressure 162/94 (70%) | Missing | Kept | Kept |
+| Apixaban 5 mg twice a day (94%) | Partial: no dose | Kept | Kept |
+| **Time to note** | 142 s | 465 s | 415 s |
+
+A complete note is not a correct note:
+
+- **Bonsai 2B** is not usable at this length. It answered in English, reported chest
+  pain and fainting that the patient denies, and listed ibuprofen and enalapril as
+  treatment although both were stopped. At temperature 0 it kept none of the six.
+- **Bonsai 4B** wrote three wrong doses: losartan 5 mg (said: 50), bisoprolol 1.25 mg
+  (said: 2.5), and metformin 2,000 mg (said: 1,000).
+- **Qwen3.5-4B** wrote paracetamol 1 g a day at most (said: up to three), a heart rate
+  of 120 (said: 112), and left out the follow-up date.
+
+This is one invented consultation, so it shows what can go wrong, not how often.
+
 ## Comparison conditions
 
-The workflows share the `soap_es` template, seed 42, at most 768 output tokens, a
-12,000-character input limit, and an 8,192-position context. Each family keeps its
-author's sampling profile:
+The workflows share the `soap_es` template, seed 42, at most 2,048 output tokens, and
+a 32,768-token context. Each family keeps its author's sampling profile:
 
 | Family | Profile |
 | --- | --- |

@@ -186,6 +186,25 @@ class HTTPBackendTests(unittest.TestCase):
                 finally:
                     backend.close()
 
+    def test_a_timeout_names_the_setting_to_raise(self) -> None:
+        """A slow machine gets advice instead of the client library's message."""
+        from openai import APITimeoutError
+
+        timeout = APITimeoutError(request=None)
+        with note_server() as (url, _):
+            backend = OpenAIChat(http_step(url), PreparedStep(Path("unused")))
+            backend.start()
+            try:
+                with (
+                    patch.object(
+                        backend.client.chat.completions, "create", side_effect=timeout
+                    ),
+                    self.assertRaisesRegex(ValueError, "Raise timeout"),
+                ):
+                    backend.run(Transcript.from_text("hello"))
+            finally:
+                backend.close()
+
     def test_note_steps_reject_context_shift(self) -> None:
         """Context shifting would drop part of the transcript without an error."""
         for name in ("bonsai_note", "qwen35_4b_q4_k_m_note"):
