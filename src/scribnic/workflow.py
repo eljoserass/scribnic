@@ -11,6 +11,8 @@ from time import perf_counter
 from typing import TYPE_CHECKING, Callable, Protocol
 from uuid import uuid4
 
+import psutil
+
 from .artifacts import (
     Artifact,
     ArtifactKind,
@@ -138,6 +140,20 @@ class WorkflowSession:
             finally:
                 self._backends.clear()
                 self._closed = True
+
+    def interrupt(self) -> None:
+        """Kill the engine processes this session owns so a blocked call fails now.
+
+        Safe to call from another thread while `start`, `run` or `run_stream` is
+        active; that call raises. Models loaded inside this Python process and
+        external endpoints are not affected. Close the session afterwards and open
+        a new one to continue: a retained client does not restart its engine.
+        """
+        for pid in self._runtime_pids():
+            try:
+                psutil.Process(pid).kill()
+            except psutil.NoSuchProcess:
+                continue
 
     def _backend(self, step: StepConfig) -> Backend:
         if step.name not in self._backends:
