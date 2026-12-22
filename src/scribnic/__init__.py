@@ -24,7 +24,12 @@ from .config import (
 )
 from .microphone import InputDevice, Microphone, MicrophoneError, input_devices
 from .storage import load_artifact, save_artifact
-from .workflow import WorkflowRunError, WorkflowSession, open_workflow
+from .workflow import (
+    NoSpeechError,
+    WorkflowRunError,
+    WorkflowSession,
+    open_workflow,
+)
 
 # The version lives only in pyproject.toml; read it from the installed metadata.
 __version__ = _distribution_version("scribnic")
@@ -39,6 +44,7 @@ __all__ = [
     "MicrophoneError",
     "ModelAsset",
     "ModelConfig",
+    "NoSpeechError",
     "Note",
     "RunResult",
     "RuntimeConfig",

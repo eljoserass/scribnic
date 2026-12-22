@@ -3,6 +3,7 @@
 import re
 
 from ..artifacts import DiarizedTranscript, SpeakerSegment, TextSegment, Transcript
+from ..sound_labels import remove_sound_labels
 
 
 def parse_segments(
@@ -12,7 +13,9 @@ def parse_segments(
 
     Times are kept as the engine reports them, even past the end of the recording:
     engines round them, and that is no reason to lose the text. Missing identities
-    remain unknown; the result format never implies clinical roles.
+    remain unknown; the result format never implies clinical roles. Labels for
+    music or silence are dropped, so the result can be empty; the caller keeps the
+    engine's own response.
     """
     segments = []
     previous_start = -1.0
@@ -38,6 +41,7 @@ def parse_segments(
         raise ValueError("Invalid speech verbose_json segments.") from error
     if data.get("text", "").strip() and not segments:
         raise ValueError("Speech returned text without requested timestamped segments.")
+    segments = remove_sound_labels(segments)
     return (
         DiarizedTranscript(tuple(segments)) if diarized else Transcript(tuple(segments))
     )

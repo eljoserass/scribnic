@@ -9,15 +9,15 @@ from contextlib import chdir
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from helpers import note_server, transcription_server
 
-from scribnic import AudioFile, Transcript, open_workflow
+from scribnic import AudioFile, NoSpeechError, Transcript, open_workflow
 from scribnic.backends.openai_chat import OpenAIChat
 from scribnic.backends.openai_transcription import OpenAITranscription
 from scribnic.backends.transcription_formats import parse_segments
-from scribnic.config import load_workflow, validate_settings
+from scribnic.config import PRESETS, StepConfig, load_workflow, validate_settings
 from scribnic.downloads import (
     PreparedStep,
     prepare_binary,
@@ -144,10 +144,12 @@ class WhisperPreparationTests(unittest.TestCase):
 
     def test_vad_download_is_optional_and_cached_assets_work_offline(self):
         step = load_workflow("whisper_bonsai").steps[0]
+        without = replace(step.model, settings=step.model.settings | {"vad": False})
         with patch("scribnic.downloads.download_file") as download:
-            self.assertIsNone(prepare_vad(step, Path("unused"), True))
+            self.assertIsNone(
+                prepare_vad(replace(step, model=without), Path("unused"), True)
+            )
         download.assert_not_called()
-        step = load_workflow("whisper_bonsai_vad").steps[0]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             asset = dict(step.model.settings["vad_model"])
@@ -161,6 +163,19 @@ class WhisperPreparationTests(unittest.TestCase):
                 step.model, settings=step.model.settings | {"vad_model": asset}
             )
             self.assertEqual(prepare_vad(replace(step, model=model), root, False), path)
+
+    def test_every_bundled_whisper_workflow_detects_speech_first(self) -> None:
+        """Without detection Whisper invents text for silence and long pauses."""
+        checked = []
+        for path in sorted((PRESETS / "workflows").rglob("*.toml")):
+            for step in load_workflow(path.stem).steps:
+                settings = step.model.settings
+                if settings.get("response_schema") == "whisper_segments":
+                    checked.append(path.stem)
+                    with self.subTest(workflow=path.stem):
+                        self.assertIs(settings["vad"], True)
+        self.assertIn("whisper_bonsai", checked)
+        self.assertIn("whisper_bonsai_streaming", checked)
 
     def test_invalid_vad_units_and_thresholds_fail_before_preparation(self):
         step = load_workflow("whisper_bonsai").steps[0]
@@ -246,6 +261,46 @@ class WhisperHTTPTests(unittest.TestCase):
             )
             self.assertTrue((root / "full/transcript.json").is_file())
             self.assertEqual(early.steps[0].metadata["load_seconds"], 0)
+
+    def test_music_label_stops_before_the_note_server_is_contacted(self) -> None:
+        """Files and overlapping windows both send VAD and refuse the empty result."""
+        music = {
+            "text": " [MÚSICA]",
+            "segments": [{"text": " [MÚSICA]", "start": 0.0, "end": 2.0}],
+        }
+        for workflow in ("whisper_bonsai", "whisper_bonsai_streaming"):
+            with (
+                self.subTest(workflow=workflow),
+                tempfile.TemporaryDirectory() as directory,
+                transcription_server(music) as (speech_url, speech_requests),
+            ):
+                root = Path(directory)
+                prepared = prepared_files(root)
+                note = Mock(spec=OpenAIChat)
+                note.process_ids.return_value = ()
+
+                def factory(
+                    step: StepConfig,
+                    prepared: PreparedStep = prepared,
+                    note: Mock = note,
+                ) -> OpenAITranscription | Mock:
+                    """Use the real speech adapter and a note adapter that records."""
+                    if step.name == "note":
+                        return note
+                    return OpenAITranscription(step, prepared)
+
+                with (
+                    patch(
+                        "scribnic.backends.connection.create_runtime",
+                        return_value=FakeServer(speech_url),
+                    ),
+                    open_workflow(workflow, backend_factory=factory) as session,
+                    self.assertRaises(NoSpeechError) as refused,
+                ):
+                    session.run(write_audio(root))
+                self.assertEqual(speech_requests[0][1]["vad"], "true")
+                self.assertEqual(refused.exception.result.transcript, Transcript(()))
+                note.run.assert_not_called()
 
 
 if __name__ == "__main__":

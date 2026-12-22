@@ -41,6 +41,20 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(result[1].start, 9)
         self.assertLessEqual(result[0].start, result[1].start)
 
+    def test_words_seen_by_only_one_window_are_kept(self) -> None:
+        """Voice detection can drop a short word that the other window recognized."""
+        early = [TextSegment("tengo", 7.0, 7.4), TextSegment("fiebre", 9.4, 9.8)]
+        late = [TextSegment("sí", 8.2, 8.5), TextSegment("mucha", 12.0, 12.4)]
+        cases = (
+            (early, [], ["tengo", "fiebre"]),
+            (early, late[1:], ["tengo", "fiebre", "mucha"]),
+            (early[:1], late, ["tengo", "sí", "mucha"]),
+        )
+        for previous, current, expected in cases:
+            with self.subTest(expected=expected):
+                merged = _merge(previous, current, start=8, previous_end=10)
+                self.assertEqual([segment.text for segment in merged], expected)
+
     def test_processes_before_eof_and_preserves_overlap_and_final_words(self) -> None:
         """Every source word appears once, including the incomplete final window."""
         consumed = 0
