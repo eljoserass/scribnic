@@ -1,0 +1,19 @@
+# License: MIT. Trained by OpenAI; converted to GGUF by the authors of transcribe.cpp.
+# For the backend `transcribe_cpp`. Accepts `vocabulary` and `context`; gives no word times.
+# Source: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf
+name = "whisper-large-v3-turbo.q8_0"
+inputs = ["audio"]
+output = "transcript"
+repository = "handy-computer/whisper-large-v3-turbo-gguf"
+revision = "18ada752005f5fddef499256f9a458d0b37a203a"
+filename = "whisper-large-v3-turbo-Q8_0.gguf"
+sha256 = "257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220"
+quantization = "Q8_0"
+
+[settings]
+language = "es"
+mode = "streaming"
+min_piece_seconds = 4
+max_piece_seconds = 10
+sentence_gap_seconds = 1.0
+word_times = false

@@ -1,0 +1,19 @@
+# License: MIT. Trained by OpenAI; converted to GGUF by the authors of transcribe.cpp.
+# For the backend `transcribe_cpp`. Accepts `vocabulary` and `context`; gives no word times.
+# Source: https://huggingface.co/handy-computer/whisper-small-gguf
+name = "whisper-small.q8_0"
+inputs = ["audio"]
+output = "transcript"
+repository = "handy-computer/whisper-small-gguf"
+revision = "4afdc7942ecf1997f359deae48a63506b062eac4"
+filename = "whisper-small-Q8_0.gguf"
+sha256 = "9b9c8811bbcc82a7766f0fb0925614bdacb0923b2cc630daeac17108b655b860"
+quantization = "Q8_0"
+
+[settings]
+language = "es"
+mode = "streaming"
+min_piece_seconds = 4
+max_piece_seconds = 10
+sentence_gap_seconds = 1.0
+word_times = false

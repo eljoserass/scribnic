@@ -13,6 +13,10 @@ see [docs/releasing.md](docs/releasing.md).
 
 ### Features
 
+- `transcribe_cpp` accepts `context`, a text the speech model reads before the audio,
+  and `vocabulary`, a list of terms. Whisper and Qwen3-ASR use them. `word_times = false`
+  admits models without word times. New presets: Whisper small, Whisper large v3 turbo,
+  and Qwen3-ASR 0.6B.
 - `scribnic serve`, in the new optional `serve` extra, turns a machine with a
   microphone and the models into the backend of a clinician's web page. It keeps the
   models loaded, runs one consultation at a time, streams the transcript, writes the

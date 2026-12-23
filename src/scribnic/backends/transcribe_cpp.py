@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from ..artifacts import Artifact, AudioFile, StepOutput
-from ..audio_stream import PCMRecording, SnapshotCallback, wav_chunks
+from ..audio_stream import SAMPLE_RATE, PCMRecording, SnapshotCallback, wav_chunks
 from ..config import StepConfig
 from ..downloads import PreparedStep, model_provenance
 from ..storage import diagnostic_path, write_json
@@ -164,13 +164,26 @@ class TranscribeCpp:
         if len(pcm) < SHORTEST_BYTES:
             return {"text": "", "words": []}
         samples = array("h", pcm)
+        settings = self.step.model.settings
+        timed = settings.get("word_times", True)
+        options: dict[str, object] = {}
+        if settings.get("vocabulary"):
+            options["vocabulary"] = list(settings["vocabulary"])
+        if settings.get("context"):
+            options["prompt"] = settings["context"]
         result = self._session.run(
             array("f", (sample / 32768 for sample in samples)),
-            language=str(self.step.model.settings.get("language", "es")),
-            timestamps="word",
+            language=str(settings.get("language", "es")),
+            timestamps="word" if timed else "none",
+            **options,
         )
+        text = MISSING_SPACE.sub(" ", result.text)
+        if not timed:
+            # The whole piece counts as one word: its place in the recording is known.
+            piece = {"word": text, "start": 0.0, "end": len(samples) / SAMPLE_RATE}
+            return {"text": text, "words": [piece] if text.strip() else []}
         return {
-            "text": MISSING_SPACE.sub(" ", result.text),
+            "text": text,
             "words": [
                 {
                     "word": MISSING_SPACE.sub(" ", word.text),

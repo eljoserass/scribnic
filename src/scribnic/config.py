@@ -260,6 +260,15 @@ def _validate_transcribe_cpp(step: StepConfig) -> None:
         raise ValueError("transcribe_cpp requires a GGUF model file.")
     if step.model.settings.get("mode", "streaming") not in {"offline", "streaming"}:
         raise ValueError("Speech mode must be offline or streaming.")
+    vocabulary = step.model.settings.get("vocabulary", [])
+    if not isinstance(vocabulary, list) or not all(
+        isinstance(term, str) and term.strip() for term in vocabulary
+    ):
+        raise ValueError(f"{step.name}.vocabulary must be a list of terms.")
+    if not isinstance(step.model.settings.get("context", ""), str):
+        raise ValueError(f"{step.name}.context must be text.")
+    if type(step.model.settings.get("word_times", True)) is not bool:
+        raise ValueError(f"{step.name}.word_times must be true or false.")
     from .backends.speech_pieces import PieceSettings
 
     PieceSettings.read(step.model.settings)

@@ -1,0 +1,19 @@
+# License: Apache-2.0. Trained by Alibaba's Qwen team; converted to GGUF by the authors of transcribe.cpp.
+# For the backend `transcribe_cpp`. Accepts `vocabulary` and `context`; gives no word times.
+# Source: https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf
+name = "qwen3-asr-0.6b.q8_0"
+inputs = ["audio"]
+output = "transcript"
+repository = "handy-computer/Qwen3-ASR-0.6B-gguf"
+revision = "7e7c69a577fa2725dfedbe34b5e999336e30a19b"
+filename = "Qwen3-ASR-0.6B-Q8_0.gguf"
+sha256 = "f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8"
+quantization = "Q8_0"
+
+[settings]
+language = "es"
+mode = "streaming"
+min_piece_seconds = 4
+max_piece_seconds = 10
+sentence_gap_seconds = 1.0
+word_times = false
