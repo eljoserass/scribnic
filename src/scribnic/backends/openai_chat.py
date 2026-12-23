@@ -21,7 +21,11 @@ if TYPE_CHECKING:
     from openai.types.chat import ChatCompletion
 
 DEFAULT_MAX_TOKENS = 2048
-_NO_PENALTIES = {
+# Penalties push a model away from what it has just written. That helps the wording of
+# a note, but JSON repeats itself: after the first "present" in a check, a penalty
+# favors "absent" whatever the note says. Some model presets set them (Bonsai: 1.5).
+_JSON_SAMPLING = {
+    "temperature": 0.0,
     "presence_penalty": 0.0,
     "frequency_penalty": 0.0,
     "repeat_penalty": 1.0,
@@ -114,18 +118,9 @@ class OpenAIChat:
             )
 
     def _sampling(self, request: ModelRequest) -> dict[str, object]:
-        """Return the model's settings, made neutral for a closed answer.
-
-        Penalties push the model away from words it has just written. In a list of
-        present/absent answers that would favor the label it has used less.
-        """
+        """Return the model's settings, with fixed sampling for a JSON answer."""
         settings = self.step.model.settings
-        if not request.closed:
-            return settings
-        penalties = {
-            key: value for key, value in _NO_PENALTIES.items() if key in settings
-        }
-        return settings | penalties | {"temperature": 0.0}
+        return settings if request.schema is None else settings | _JSON_SAMPLING
 
     def _request(self, request: ModelRequest) -> dict[str, object]:
         """Build the arguments of a chat completion with explicit sampling settings."""

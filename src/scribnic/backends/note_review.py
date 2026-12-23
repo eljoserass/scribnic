@@ -29,15 +29,13 @@ class ModelRequest:
     """One request to the note model.
 
     `name` identifies the pass in the metadata and `writes` names the answer in error
-    messages. `schema` is the JSON schema the answer must follow. `closed` asks for the
-    most likely answer, without the sampling settings that vary the wording of a note.
+    messages. `schema` is the JSON schema the answer must follow, or None for text.
     """
 
     name: str
     messages: tuple[Message, ...]
     writes: str = "note"
     schema: dict[str, object] | None = None
-    closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -246,7 +244,6 @@ def _check_request(prompt: str, draft: str, facts: tuple[str, ...]) -> ModelRequ
         (_user(fill(prompt, note=draft, facts=lines)),),
         writes="check of the facts",
         schema=_object(dict.fromkeys(_numbered(facts), label)),
-        closed=True,
     )
 
 

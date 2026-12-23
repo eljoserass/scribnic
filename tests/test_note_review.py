@@ -238,13 +238,22 @@ class MethodTests(unittest.TestCase):
         )
         self.assertEqual(names(output), ["note", "facts", "check", "correct"])
 
-    def test_only_the_closed_answers_drop_the_sampling_profile(self) -> None:
-        """A presence penalty would favor the label the model has used less."""
-        _, requests = run(load_step(CORRECT), DRAFT, FACTS, ONE_MISSING, BETTER)
+    def test_json_answers_do_not_inherit_the_sampling_of_the_note(self) -> None:
+        """A penalty on repeated words would turn "present" into "absent"."""
+        step = load_step(CORRECT)
+        profile = step.model.settings | {"repeat_penalty": 1.1}
+        step = replace(step, model=replace(step.model, settings=profile))
+        _, requests = run(step, DRAFT, FACTS, ONE_MISSING, BETTER)
+        keys = ("temperature", "presence_penalty", "frequency_penalty")
         sampling = [
-            (item["temperature"], item["presence_penalty"]) for item in requests
+            tuple(item.get(key) for key in (*keys, "repeat_penalty"))
+            for item in requests
         ]
-        self.assertEqual(sampling, [(0.7, 1.5), (0.7, 1.5), (0, 0), (0.7, 1.5)])
+        text, fixed = (0.7, 1.5, None, 1.1), (0, 0, 0, 1)
+        self.assertEqual(sampling, [text, fixed, fixed, text])
+        for item in requests:
+            self.assertEqual(item["chat_template_kwargs"], {"enable_thinking": False})
+            self.assertEqual(item["top_p"], 0.8)
 
     def test_check_without_a_correct_prompt_only_reports(self) -> None:
         """The clinician decides what to do with the missing facts."""
