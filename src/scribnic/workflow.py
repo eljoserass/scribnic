@@ -23,11 +23,16 @@ from .artifacts import (
     StepRecord,
     Transcript,
 )
-from .audio_stream import SAMPLE_RATE, PCMRecording, UpdateCallback
+from .audio_stream import (
+    SAMPLE_RATE,
+    PCMRecording,
+    TranscriptUpdate,
+    UpdateCallback,
+)
 from .config import StepConfig, WorkflowConfig, artifact_kind, load_workflow
 from .planning import PlannedStep, resolve_plan, validate_workflow
 from .sound_labels import contains_words
-from .streaming import StreamingBackend
+from .streaming import ReadAheadBackend, StreamingBackend
 from .telemetry import trace_id, tracer
 from .telemetry.process_metrics import ResourceMonitor
 from .telemetry.profiling import profile_directory
@@ -283,7 +288,7 @@ class WorkflowSession:
             self.config,
             output=output or self.config.default_output,
             output_dir=output_dir,
-            on_update=on_update,
+            on_update=self._reading_ahead(on_update),
             cancel=cancel,
         )
         return self._run(
@@ -293,6 +298,32 @@ class WorkflowSession:
             profile=profile,
             stream=recording,
         )
+
+    def _reading_ahead(self, on_update: UpdateCallback | None) -> UpdateCallback | None:
+        """Also give settled text to a note model that is loaded and can use it.
+
+        That lets a note requested afterwards, in this run or the next one, start
+        sooner. Only plain transcripts qualify: speaker labels change the text.
+        """
+        final = resolve_plan(self.config, "audio", self.config.default_output)[-1]
+        if final.step.model.output != "note" or final.input_kind != "transcript":
+            return on_update
+
+        def read(text: str) -> None:
+            """Pass settled text on if the note model is there."""
+            backend = self._backends.get(final.step.name)
+            if isinstance(backend, ReadAheadBackend):
+                backend.read_ahead(text)
+
+        def update(snapshot: TranscriptUpdate) -> None:
+            """Publish the snapshot first, then let the note model read it."""
+            if on_update is not None:
+                on_update(snapshot)
+            if snapshot.settled:
+                read(snapshot.text[: snapshot.settled])
+
+        read("")  # The instructions of the note come before the first word.
+        return update
 
     def _run(
         self,

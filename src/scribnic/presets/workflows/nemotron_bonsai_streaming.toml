@@ -17,3 +17,7 @@ source = "speech"
 
 [steps.note.model_settings]
 temperature = 0.0
+
+# Read the conversation while people speak, so that the note starts sooner.
+[steps.note.runtime_settings]
+read_ahead = true

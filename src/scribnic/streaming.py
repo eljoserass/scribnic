@@ -22,6 +22,15 @@ class StreamingBackend(Protocol):
         ...
 
 
+@runtime_checkable
+class ReadAheadBackend(Protocol):
+    """An optional capability of note backends that can read before they write."""
+
+    def read_ahead(self, conversation: str) -> None:
+        """Start reading a conversation whose words will not change, and return."""
+        ...
+
+
 def streaming_step(config: WorkflowConfig, output: ArtifactKind) -> StepConfig:
     """Return the step that consumes live audio to produce an output.
 
