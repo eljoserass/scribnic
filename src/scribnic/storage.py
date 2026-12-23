@@ -12,6 +12,7 @@ from .artifacts import (
     AudioFile,
     DiarizedTranscript,
     Note,
+    NoteReview,
     RunResult,
     SpeakerSegment,
     TextSegment,
@@ -61,7 +62,9 @@ def artifact_from_dict(data: dict) -> Artifact:
             data.get("sha256"),
         )
     if kind == "note":
-        return Note(data["text"])
+        # Notes saved before reviews existed have no such key.
+        review = data.get("review")
+        return Note(data["text"], NoteReview(**review) if review else None)
     if kind == "transcript":
         if "segments" not in data:
             return Transcript.from_text(data["text"])
