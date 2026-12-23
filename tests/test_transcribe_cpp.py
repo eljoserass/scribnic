@@ -200,6 +200,41 @@ class BackendTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not load: bad file"):
                 self.backend.start()
 
+    def test_context_and_vocabulary_reach_the_engine(self) -> None:
+        """Models without word times still place each piece in the recording."""
+        settings = self.step.model.settings | {
+            "vocabulary": ["enalapril"],
+            "context": "Consulta médica.",
+            "word_times": False,
+        }
+        self.backend.step = replace(
+            self.step, model=replace(self.step.model, settings=settings)
+        )
+        validate_settings(self.backend.step)
+        self.answers += [[("Toma enalapril.", 0, 0)], [("Pase.", 0, 0)]]
+        output, _ = self.recognize(tone(5) + silence(0.6) + tone(2))
+        self.assertEqual(output.artifact.text, "Toma enalapril. Pase.")
+        self.assertAlmostEqual(output.artifact.segments[0].end, 7.6)
+        _, options = self.sessions[0].requests[0]
+        self.assertEqual(
+            options,
+            {
+                "language": "es",
+                "timestamps": "none",
+                "vocabulary": ["enalapril"],
+                "prompt": "Consulta médica.",
+            },
+        )
+        for wrong in ({"vocabulary": "enalapril"}, {"context": 3}, {"word_times": 1}):
+            step = replace(
+                self.step,
+                model=replace(
+                    self.step.model, settings=self.step.model.settings | wrong
+                ),
+            )
+            with self.assertRaises(ValueError):
+                validate_settings(step)
+
     def test_cancelling_stops_after_the_piece_in_progress(self) -> None:
         """The engine is not interrupted, but nothing else is sent to it."""
         cancel = threading.Event()
