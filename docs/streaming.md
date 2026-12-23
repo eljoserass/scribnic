@@ -150,6 +150,26 @@ uses the CPU; `runtime_settings.device = "auto"` lets a computer use its graphic
 A crash in the engine would end Scribnic too, since they share a process. A cancelled
 recording ends when the piece in progress does, about 2.5 s at most on that board.
 
+## Read the conversation before the note
+
+On a small computer most of the wait for a note is the model reading what was said.
+With `read_ahead = true` in the note step's `runtime_settings`, as in
+`nemotron_bonsai_streaming`, the note model reads during the recording. When the
+recording ends only the last words are left.
+
+```toml
+[steps.note.runtime_settings]
+read_ahead = true
+```
+
+- It works with `openai_chat` on `llama_cpp`, and only when the note model is already
+  loaded: always in `scribnic serve`, or after `session.start()`.
+- It only reads words that will not change, so it helps most with speech engines that
+  do not revise their text.
+- The note request is the same with and without it. If reading early fails, the note
+  model reads everything at the end, as before.
+- Speech and reading share the processor during the recording.
+
 ## Whisper windows
 
 The preset uses `window_seconds = 10` and `overlap_seconds = 2`, so each window

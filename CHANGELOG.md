@@ -37,6 +37,12 @@ see [docs/releasing.md](docs/releasing.md).
   errors against 8.0% with Whisper, and it is faster on an RK3588. It adds the
   `transcribe-cpp` package (about 20 MB) and a model of 740 MB. See
   [docs/streaming.md](docs/streaming.md#pieces-cut-at-pauses).
+- The note starts sooner after a live recording: the note model reads the conversation
+  while people speak. On in `nemotron_bonsai_streaming`; set `read_ahead` in the note
+  step's `runtime_settings` elsewhere. See
+  [docs/streaming.md](docs/streaming.md#read-the-conversation-before-the-note).
+- Bonsai runs on Prism's llama.cpp `prism-b12389`. On an RK3588 processor, Bonsai 2 2B
+  reads 74 tokens per second instead of 25 and writes 27 instead of 15.
 - Python API: `Microphone`, `input_devices`, and `application.record`.
   `TranscriptUpdate.settled` says how much of a live transcript will not change.
 - A recording that is silent from start to end fails instead of producing a note.
