@@ -3,7 +3,7 @@ engine = "llama_cpp"
 
 [settings]
 distribution = "prism"
-release = "prism-b10787-73bfe6c"
+release = "prism-b12389-d9963a7"
 # One hour of speech is about 15,000 to 23,000 tokens; see docs/note_models.md.
 context_size = 32768
 # threads: 6, or only the fast cores when the processor mixes fast and slow ones.
@@ -19,32 +19,32 @@ context-shift = false
 cache-ram = 0
 
 [assets.linux-x86_64]
-url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-ubuntu-x64.tar.gz"
-sha256 = "bff69881bdb2b09dcbf5e99a1cb532b2a6821c6dc42d33ac53b2fa2cd3e6f214"
-binary = "llama-prism-b10787-73bfe6c/llama-server"
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12389-d9963a7/llama-prism-b12389-d9963a7-bin-ubuntu-x64.tar.gz"
+sha256 = "1076da48b1cd777a38a44d918edf5599fe6083cf7bb29ef4ebaca067d90a73b3"
+binary = "llama-prism-b12389-d9963a7/llama-server"
 
 [assets.linux-arm64]
-url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-ubuntu-arm64.tar.gz"
-sha256 = "50171efa3706c4765e1948ccab840f7add207d9044c0978f9248c54054a01207"
-binary = "llama-prism-b10787-73bfe6c/llama-server"
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12389-d9963a7/llama-prism-b12389-d9963a7-bin-ubuntu-arm64.tar.gz"
+sha256 = "488d538ea179242572d83b0a74a4386c81d30e0efa52afb38428258f1c4acdaf"
+binary = "llama-prism-b12389-d9963a7/llama-server"
 min_glibc = "2.38"
 
 [assets.darwin-arm64]
-url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-macos-arm64.tar.gz"
-sha256 = "59230b0d3e90715095a3f1b9a42bb6723308e7cf3d2d3ef562f49213e95fcfc1"
-binary = "llama-prism-b10787-73bfe6c/llama-server"
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12389-d9963a7/llama-prism-b12389-d9963a7-bin-macos-arm64.tar.gz"
+sha256 = "309fcfee1b15fd300ef15e602c3c3281fde2d15f15925f5d0c202af14a381dea"
+binary = "llama-prism-b12389-d9963a7/llama-server"
 
 [assets.windows-x86_64]
-url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10787-73bfe6c/llama-prism-b10787-73bfe6c-bin-win-cpu-x64.zip"
-sha256 = "ab1ea7cfc23fdac244088fd6f1762d0efa24d3d79fe18d4f16c496cc00775728"
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12389-d9963a7/llama-prism-b12389-d9963a7-bin-win-cpu-x64.zip"
+sha256 = "3329b0e8df9f19a70ae1392e4b6c0e89e3cb2966442ba8a5389370a961299c03"
 binary = "llama-server.exe"
 
 # The same commit as source, for a Linux older than the archives support.
 # One self-contained binary, optimized for the processor that builds it.
 [assets.linux-source]
-url = "https://codeload.github.com/PrismML-Eng/llama.cpp/tar.gz/73bfe6cc485554822f80c473a3c0c4f25e80f41b"
-sha256 = "1784ceb5fbc3762d41bb1baee9b79593f624a1fa7379bab021aaa763d7e11dd0"
-source_root = "llama.cpp-73bfe6cc485554822f80c473a3c0c4f25e80f41b"
+url = "https://codeload.github.com/PrismML-Eng/llama.cpp/tar.gz/d9963a723f05424ff5608f6484d07d3b9f70c1c1"
+sha256 = "3e1cf4f297a327929817df472e716f36a47ed545c88b65edcd40c6596c6162d3"
+source_root = "llama.cpp-d9963a723f05424ff5608f6484d07d3b9f70c1c1"
 build_target = "llama-server"
 cmake_options = [
     "-DBUILD_SHARED_LIBS=OFF",
@@ -55,4 +55,4 @@ cmake_options = [
     "-DLLAMA_USE_PREBUILT_UI=OFF",
     "-DLLAMA_OPENSSL=OFF",
 ]
-binary = "llama.cpp-73bfe6cc485554822f80c473a3c0c4f25e80f41b/build/bin/llama-server"
+binary = "llama.cpp-d9963a723f05424ff5608f6484d07d3b9f70c1c1/build/bin/llama-server"
