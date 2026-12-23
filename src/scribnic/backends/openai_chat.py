@@ -9,6 +9,7 @@ from ..downloads import PreparedStep
 from ..notes import format_conversation, note_instruction
 from ..telemetry import tracer
 from .connection import OpenAIConnection
+from .read_ahead import PromptReader
 
 if TYPE_CHECKING:
     from openai import APIStatusError, OpenAI
@@ -26,6 +27,9 @@ class OpenAIChat:
         self.connection = OpenAIConnection(step, prepared)
         self.model = str(step.model.settings.get("served_model", step.model.name))
         self.max_tokens = int(step.model.settings.get("max_tokens", DEFAULT_MAX_TOKENS))
+        self._reader: PromptReader | None = None
+        if step.runtime.settings.get("read_ahead", False):
+            self._reader = PromptReader(self._post, self._chat)
 
     @property
     def client(self) -> "OpenAI | None":
@@ -48,6 +52,36 @@ class OpenAIChat:
         """Verify the selected model ID through the service model inventory."""
         self.connection.check_model(self.model)
 
+    def read_ahead(self, conversation: str) -> None:
+        """Start reading a conversation whose words will not change.
+
+        Returns at once. It does nothing before `start` or unless the runtime sets
+        `read_ahead`.
+
+        Args:
+            conversation: The transcript so far, as `run` will receive its beginning.
+        """
+        if self._reader is not None and self.client is not None:
+            self._reader.offer(conversation)
+
+    def _post(self, path: str, body: dict[str, object]) -> dict[str, object]:
+        """Call a llama-server address outside the OpenAI protocol."""
+        url = str(self.client.base_url.join(f"/{path}"))
+        return self.client.post(url, cast_to=object, body=body)
+
+    def _chat(self, conversation: str) -> dict[str, object]:
+        """Return the messages of the note and the options that shape its prompt."""
+        chat: dict[str, object] = {
+            "messages": [
+                {"role": "system", "content": note_instruction(self.step)},
+                {"role": "user", "content": "TRANSCRIPCIÓN:\n" + conversation},
+            ]
+        }
+        thinking = self.step.model.settings.get("thinking")
+        if thinking is not None:
+            chat["chat_template_kwargs"] = {"enable_thinking": thinking}
+        return chat
+
     def _request(self, conversation: str) -> dict[str, object]:
         """Build a note request with explicit model sampling settings.
 
@@ -62,12 +96,10 @@ class OpenAIChat:
                 f"{maximum}. Nothing was truncated. Raise or remove max_input_chars "
                 f"in [steps.{self.step.name}.model_settings]."
             )
+        chat = self._chat(conversation)
         request = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": note_instruction(self.step)},
-                {"role": "user", "content": "TRANSCRIPCIÓN:\n" + conversation},
-            ],
+            "messages": chat.pop("messages"),
             "max_tokens": self.max_tokens,
         }
         for key in (
@@ -83,9 +115,7 @@ class OpenAIChat:
         for key in ("top_k", "min_p", "repeat_penalty", "repeat_last_n"):
             if key in settings:
                 extra[key] = settings[key]
-        if "thinking" in settings:
-            extra["chat_template_kwargs"] = {"enable_thinking": settings["thinking"]}
-        request["extra_body"] = extra
+        request["extra_body"] = extra | chat
         return request
 
     def run(self, source: Artifact) -> StepOutput:
@@ -101,6 +131,8 @@ class OpenAIChat:
             raise ValueError("Cannot generate a note from an empty transcript.")
         request = self._request(conversation)
         load_seconds = self.start()
+        if self._reader is not None:
+            self._reader.settle()
         try:
             with tracer().start_as_current_span(
                 "scribnic.note.request",

@@ -147,6 +147,11 @@ def validate_settings(step: StepConfig) -> None:
     for key in ("vad", "word_timestamps"):
         if key in step.model.settings and type(step.model.settings[key]) is not bool:
             raise ValueError(f"{step.name}.{key} must be true or false.")
+    if "read_ahead" in step.runtime.settings:
+        if type(step.runtime.settings["read_ahead"]) is not bool:
+            raise ValueError(f"{step.name}.read_ahead must be true or false.")
+        if (step.backend, step.runtime.engine) != ("openai_chat", "llama_cpp"):
+            raise ValueError(f"{step.name}.read_ahead needs openai_chat on llama_cpp.")
     if step.runtime.engine == "llama_cpp":
         from .runtimes.llama_cpp import server_arguments
 
