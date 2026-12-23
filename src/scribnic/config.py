@@ -6,7 +6,7 @@ import tomllib
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from .artifacts import ARTIFACT_KINDS, ArtifactKind
+from .artifacts import ARTIFACT_KINDS, ArtifactKind, ReviewMethod
 
 PRESETS = Path(__file__).parent / "presets"
 
@@ -49,6 +49,33 @@ class RuntimeConfig:
 
 
 @dataclass(frozen=True)
+class ReviewConfig:
+    """How a note step reviews its note: a method and the text of its prompts.
+
+    `REVIEW_PROMPTS` says which prompts each method needs. `max_facts` limits the
+    list of facts, in the methods that have one. `check` asks about
+    `facts_per_request` facts at a time: asked about many at once, a small model
+    answers "present" to nearly all.
+    """
+
+    method: ReviewMethod
+    facts: str | None = None
+    check: str | None = None
+    correct: str | None = None
+    revise: str | None = None
+    max_facts: int = 40
+    facts_per_request: int = 4
+
+
+# Prompts of each review method: the ones it needs, then the ones it can do without.
+REVIEW_PROMPTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "facts_first": (("facts",), ()),
+    "check": (("facts", "check"), ("correct",)),
+    "revise": (("revise",), ()),
+}
+
+
+@dataclass(frozen=True)
 class StepConfig:
     """Bind a protocol adapter to weights, a service and an artifact contract."""
 
@@ -63,6 +90,7 @@ class StepConfig:
     source: str | None = None
     instruction: str | None = None
     companions: dict[str, ModelAsset] = field(default_factory=dict)
+    review: ReviewConfig | None = None
 
 
 @dataclass(frozen=True)
@@ -74,7 +102,16 @@ class WorkflowConfig:
     download_missing: bool = True
 
     def to_dict(self) -> dict[str, object]:
-        return json.loads(json.dumps(asdict(self), default=str))
+        """Return the configuration as plain data.
+
+        A step without a review has no such key, so workflows written before reviews
+        existed keep describing themselves as they did.
+        """
+        data = json.loads(json.dumps(asdict(self), default=str))
+        for step in data["steps"]:
+            if step["review"] is None:
+                del step["review"]
+        return data
 
 
 def artifact_kind(value: str) -> ArtifactKind:
@@ -157,6 +194,46 @@ def validate_settings(step: StepConfig) -> None:
 
         server_arguments(step.runtime.settings.get("server_options", {}))
     _validate_adapter(step)
+    if step.review is not None:
+        _validate_review(step, step.review)
+
+
+def _validate_review(step: StepConfig, review: ReviewConfig) -> None:
+    """Require the prompts of the review method and the fields they must contain."""
+    label = f"[steps.{step.name}.review]"
+    if step.backend != "openai_chat":
+        raise ValueError(f"{label} needs the openai_chat backend.")
+    _check_review_method(review.method, label)
+    for name in REVIEW_PROMPTS[review.method][0]:
+        if getattr(review, name) is None:
+            raise ValueError(f"{label} with method {review.method!r} needs {name!r}.")
+    for name in ("facts", "check", "correct", "revise"):
+        prompt = getattr(review, name)
+        if prompt is not None and not prompt.strip():
+            raise ValueError(f"The {name!r} prompt of {label} is empty.")
+    for name in ("check", "correct"):
+        prompt = getattr(review, name)
+        for placeholder in ("{note}", "{facts}"):
+            if prompt is not None and placeholder not in prompt:
+                raise ValueError(
+                    f"The {name!r} prompt of {label} must contain {placeholder}."
+                )
+    for name in ("max_facts", "facts_per_request"):
+        _validate_number(
+            step,
+            f"review.{name}",
+            getattr(review, name),
+            integer=True,
+            allow_zero=False,
+        )
+
+
+def _check_review_method(method: object, label: str) -> None:
+    """Reject a review method that does not exist."""
+    if method not in REVIEW_PROMPTS:
+        raise ValueError(
+            f"{label} has method {method!r}. Accepted: {', '.join(REVIEW_PROMPTS)}."
+        )
 
 
 def _validate_adapter(step: StepConfig) -> None:
@@ -483,6 +560,34 @@ def _load_asset(name: str, directory: Path) -> ModelAsset:
     )
 
 
+def _load_review(name: str, data: dict, directory: Path) -> ReviewConfig:
+    """Read the prompts of a review, refusing those its method would not use."""
+    label = f"[steps.{name}.review]"
+    if not isinstance(data, dict):
+        raise ValueError(f"{label} must be a table.")
+    method = data.get("method")
+    _check_review_method(method, label)
+    needed, optional = REVIEW_PROMPTS[method]
+    prompts = {*needed, *optional}
+    limits = {"max_facts"} if "facts" in prompts else set()
+    if "check" in prompts:
+        limits.add("facts_per_request")
+    _reject_unknown_keys(
+        data,
+        frozenset({"method", *prompts, *limits}),
+        where=f"{label} with method {method!r}",
+    )
+    texts = {
+        key: _preset_path(data[key], "notes", directory)
+        .read_text(encoding="utf-8")
+        .strip()
+        for key in prompts & set(data)
+    }
+    return ReviewConfig(
+        method, **texts, **{key: data[key] for key in limits & set(data)}
+    )
+
+
 def _load_step(name: str, data: dict, directory: Path) -> StepConfig:
     """Resolve a step and its explicitly named companion model presets."""
     template = None
@@ -491,7 +596,10 @@ def _load_step(name: str, data: dict, directory: Path) -> StepConfig:
     model = _load_model(data["model"], directory, data.get("model_settings", {}))
     if "output" in data:
         model = replace(model, output=artifact_kind(data["output"]))
-    return StepConfig(
+    review = None
+    if "review" in data:
+        review = _load_review(name, data["review"], directory)
+    step = StepConfig(
         name=name,
         model=model,
         backend=data["backend"],
@@ -505,7 +613,11 @@ def _load_step(name: str, data: dict, directory: Path) -> StepConfig:
             role: _load_asset(preset, directory)
             for role, preset in data.get("companions", {}).items()
         },
+        review=review,
     )
+    if review is not None:
+        _validate_review(step, review)
+    return step
 
 
 WORKFLOW_KEYS = frozenset(
@@ -522,6 +634,7 @@ STEP_KEYS = frozenset(
         "model_settings",
         "runtime_settings",
         "companions",
+        "review",
     }
 )
 
@@ -560,8 +673,8 @@ def load_workflow(path: str | Path | WorkflowConfig) -> WorkflowConfig:
         The parsed workflow configuration.
 
     Raises:
-        ValueError: If the workflow cannot be found, names an unknown preset, or
-            contains unknown or missing keys.
+        ValueError: If the workflow cannot be found, names an unknown preset,
+            contains unknown or missing keys, or declares an invalid note review.
     """
     if isinstance(path, WorkflowConfig):
         return path

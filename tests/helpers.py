@@ -14,7 +14,8 @@ NOTE = "S — Subjetivo: Palpitaciones.\nO — Objetivo: No consta.\nA — Anál
 @contextmanager
 def serve(handler):
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    # The default interval makes every shutdown wait up to half a second.
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.server_port}/v1"

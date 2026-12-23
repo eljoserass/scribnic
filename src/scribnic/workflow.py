@@ -166,8 +166,9 @@ class WorkflowSession:
         """Kill the engine processes this session owns so a blocked call fails now.
 
         Safe to call from another thread while `start`, `run` or `run_stream` is
-        active; that call raises. Models loaded inside this Python process and
-        external endpoints are not affected. Close the session afterwards and open
+        active; that call raises, unless a note step was reviewing its draft: then it
+        returns the draft. Models loaded inside this Python process and external
+        endpoints are not affected. Close the session afterwards and open
         a new one to continue: a retained client does not restart its engine.
         """
         for pid in self._runtime_pids():

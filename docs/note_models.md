@@ -154,6 +154,70 @@ A complete note is not a correct note:
 
 This is one invented consultation, so it shows what can go wrong, not how often.
 
+## Review the note
+
+> **Experimental.** We have not measured yet whether a review makes notes better or
+> worse. No bundled workflow uses it.
+
+Small models leave facts out of a note. A review gives the same model a second chance
+to include them. It adds waiting time, because the model answers more requests.
+
+| Method | What the model does | Prompts |
+| --- | --- | --- |
+| `facts_first` | Lists the facts, then writes the note with the list in view | `facts` |
+| `check` | Writes the note, lists the facts without seeing it, says which ones the note lacks, and adds them | `facts`, `check`, optional `correct` |
+| `revise` | Writes the note, then is asked to improve it | `revise` |
+
+Add a table to the note step:
+
+```toml
+[steps.note.review]
+method = "check"
+facts = "facts.md"
+check = "check.md"
+correct = "correct.md"
+max_facts = 40
+facts_per_request = 4
+```
+
+Scribnic brings no review prompts: write them as files next to the workflow. This is
+a `check.md`:
+
+```text
+NOTE:
+{note}
+
+FACTS:
+{facts}
+
+For each fact, answer "present" if the note states it and "absent" if it does not.
+```
+
+- `check` and `correct` must contain `{note}` and `{facts}`. In `correct`, `{facts}` is
+  the list of missing ones. These two requests do not include the transcript.
+- `facts` and `revise` need no fields: the model has the transcript in view.
+- Leave `correct` out to get the missing facts and keep the note as it was written, for
+  example to show them to the clinician.
+- The model may list up to `max_facts` facts, 40 if you leave it out. A list that
+  reaches the limit may be incomplete.
+- `check` asks about `facts_per_request` facts at a time, 4 if you leave it out. Asked
+  about many at once, a small model answers "present" to nearly all: in a trial on one
+  consultation, with the same prompt, Bonsai 4B called none of 33 facts missing when
+  asked about all of them, and 4 when asked in groups of 4. All 4 were missing. Smaller
+  groups take longer.
+
+**What you get.** `note.text` is the final note. `note.review` has the listed `facts`,
+the `missing` ones, and the `draft` from before the review. All of it is saved in
+`note.json`. The step's `usage` and `timings` add up all the requests, and `passes` has
+each one.
+
+**If the review fails**, you get the draft, and `note.review.error` says why.
+`facts_first` has no draft, so there the run fails.
+
+**Server.** The lists are JSON, so the server must support `response_format` with a JSON
+schema. These requests ignore the step's temperature and penalties. A penalty on
+repeated words would push the model from "present" to "absent".
+
 ## Comparison conditions
 
 The workflows share the `soap_es` template, seed 42, at most 2,048 output tokens, and

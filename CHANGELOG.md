@@ -54,6 +54,11 @@ see [docs/releasing.md](docs/releasing.md).
 - Python API: `Microphone`, `input_devices`, and `application.record`.
   `TranscriptUpdate.settled` says how much of a live transcript will not change.
 - A recording that is silent from start to end fails instead of producing a note.
+- Experimental: a note step can review its own note with `[steps.note.review]`. The
+  model lists the facts of the conversation first, checks its note against them, or
+  revises it. `Note.review` keeps the facts, the missing ones, and the draft. It adds
+  waiting time, and its effect on notes has not been measured. See
+  [docs/note_models.md](docs/note_models.md#review-the-note).
 
 ### Bug fixes
 

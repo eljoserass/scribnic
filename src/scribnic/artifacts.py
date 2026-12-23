@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import ClassVar, Literal, TypeAlias
 
 ArtifactKind: TypeAlias = Literal["audio", "transcript", "diarized_transcript", "note"]
+ReviewMethod: TypeAlias = Literal["facts_first", "check", "revise"]
 ARTIFACT_KINDS = ("audio", "transcript", "diarized_transcript", "note")
 
 
@@ -112,11 +113,36 @@ class DiarizedTranscript:
 
 
 @dataclass(frozen=True)
+class NoteReview:
+    """What a model answered when it reviewed its own note.
+
+    `facts` are those it listed from the transcript, and `missing` the listed ones it
+    did not find in its `draft`, the note before the review. `facts_first` has no
+    draft. If `error` is set the review stopped there, and the note is the draft.
+    """
+
+    method: ReviewMethod
+    facts: tuple[str, ...] = ()
+    missing: tuple[str, ...] = ()
+    draft: str | None = None
+    error: str | None = None
+
+    def __post_init__(self) -> None:
+        """Keep the facts immutable, also when they come from JSON lists."""
+        object.__setattr__(self, "facts", tuple(self.facts))
+        object.__setattr__(self, "missing", tuple(self.missing))
+
+
+@dataclass(frozen=True)
 class Note:
+    """A clinical note and, if its step reviews it, how that went."""
+
     text: str
+    review: NoteReview | None = None
     kind: ClassVar[ArtifactKind] = "note"
 
     def __post_init__(self) -> None:
+        """Reject anything that is not text."""
         if not isinstance(self.text, str):
             raise ValueError("Note text must be a string.")
 
