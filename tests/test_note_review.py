@@ -15,7 +15,12 @@ from scribnic import Note, NoteReview, Transcript, open_workflow
 from scribnic.artifacts import StepOutput
 from scribnic.backends.note_review import add_measurements, add_timings, fill
 from scribnic.backends.openai_chat import OpenAIChat
-from scribnic.config import StepConfig, load_workflow, validate_settings
+from scribnic.config import (
+    StepConfig,
+    WorkflowConfig,
+    load_workflow,
+    validate_settings,
+)
 from scribnic.downloads import PreparedStep
 from scribnic.storage import artifact_from_dict, artifact_to_dict, load_artifact
 
@@ -254,6 +259,29 @@ class MethodTests(unittest.TestCase):
         for item in requests:
             self.assertEqual(item["chat_template_kwargs"], {"enable_thinking": False})
             self.assertEqual(item["top_p"], 0.8)
+
+    def test_check_asks_about_a_few_facts_at_a_time(self) -> None:
+        """Each group has its own request, and their answers are put together."""
+        step = load_step(CHECK + "facts_per_request = 1\n")
+        answers = (DRAFT, FACTS, '{"f1": "present"}', '{"f1": "absent"}')
+        with (
+            scripted_server(*answers) as (url, bodies),
+            closing(connect(step, url)) as backend,
+        ):
+            output = backend.run(Transcript.from_text(VISIT))
+        self.assertEqual(output.artifact.review.missing, (ALLERGY,))
+        last = json.loads(bodies[-1])["messages"][0]["content"]
+        self.assertIn(f"f1: {ALLERGY}", last)
+        self.assertNotIn(COUGH + "\n", last)
+        names = [item["name"] for item in output.metadata["passes"]]
+        self.assertEqual(names, ["note", "facts", "check", "check"])
+
+    def test_a_step_without_a_review_describes_itself_as_before(self) -> None:
+        """Tools compare saved configurations to know whether a workflow changed."""
+        plain = WorkflowConfig("w", (load_step(None),))
+        reviewed = WorkflowConfig("w", (load_step(CHECK),))
+        self.assertNotIn("review", plain.to_dict()["steps"][0])
+        self.assertEqual(reviewed.to_dict()["steps"][0]["review"]["method"], "check")
 
     def test_check_without_a_correct_prompt_only_reports(self) -> None:
         """The clinician decides what to do with the missing facts."""

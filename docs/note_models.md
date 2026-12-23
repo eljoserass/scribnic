@@ -177,6 +177,7 @@ facts = "facts.md"
 check = "check.md"
 correct = "correct.md"
 max_facts = 40
+facts_per_request = 4
 ```
 
 Scribnic brings no review prompts: write them as files next to the workflow. This is
@@ -199,6 +200,11 @@ For each fact, answer "present" if the note states it and "absent" if it does no
   example to show them to the clinician.
 - The model may list up to `max_facts` facts, 40 if you leave it out. A list that
   reaches the limit may be incomplete.
+- `check` asks about `facts_per_request` facts at a time, 4 if you leave it out. Asked
+  about many at once, a small model answers "present" to nearly all: in a trial on one
+  consultation, with the same prompt, Bonsai 4B called none of 33 facts missing when
+  asked about all of them, and 4 when asked in groups of 4. All 4 were missing. Smaller
+  groups take longer.
 
 **What you get.** `note.text` is the final note. `note.review` has the listed `facts`,
 the `missing` ones, and the `draft` from before the review. All of it is saved in

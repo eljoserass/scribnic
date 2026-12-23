@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from ..artifacts import Note, NoteReview
-from ..config import StepConfig
+from ..config import ReviewConfig, StepConfig
 from ..notes import note_instruction
 
 _log = logging.getLogger(__name__)
@@ -198,9 +198,8 @@ def _check(step: StepConfig, conversation: str, draft: str, passes: NotePasses) 
         listed = passes.ask(_facts_request(step, conversation))
         facts = read_facts(listed, max_facts=prompts.max_facts)
         review = replace(review, facts=facts)
-        if facts:
-            answer = passes.ask(_check_request(prompts.check, draft, facts))
-            review = replace(review, missing=read_missing(answer, facts))
+        missing = _find_missing(prompts, draft, facts, passes)
+        review = replace(review, missing=missing)
         if review.missing and prompts.correct is not None:
             lines = "\n".join(f"- {fact}" for fact in review.missing)
             messages = (_user(fill(prompts.correct, note=draft, facts=lines)),)
@@ -208,6 +207,23 @@ def _check(step: StepConfig, conversation: str, draft: str, passes: NotePasses) 
     except ValueError as error:
         return _keep_draft(review, error)
     return Note(text, review)
+
+
+def _find_missing(
+    prompts: ReviewConfig, draft: str, facts: tuple[str, ...], passes: NotePasses
+) -> tuple[str, ...]:
+    """Ask about a few facts at a time and return those absent from the draft.
+
+    Raises:
+        ValueError: If any answer is invalid. The facts already found are dropped, so
+            that a partial check does not pass for a complete one.
+    """
+    missing: list[str] = []
+    for start in range(0, len(facts), prompts.facts_per_request):
+        batch = facts[start : start + prompts.facts_per_request]
+        answer = passes.ask(_check_request(prompts.check, draft, batch))
+        missing += read_missing(answer, batch)
+    return tuple(missing)
 
 
 def _keep_draft(review: NoteReview, error: ValueError) -> Note:

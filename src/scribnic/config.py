@@ -53,7 +53,9 @@ class ReviewConfig:
     """How a note step reviews its note: a method and the text of its prompts.
 
     `REVIEW_PROMPTS` says which prompts each method needs. `max_facts` limits the
-    list of facts, in the methods that have one.
+    list of facts, in the methods that have one. `check` asks about
+    `facts_per_request` facts at a time: asked about many at once, a small model
+    answers "present" to nearly all.
     """
 
     method: ReviewMethod
@@ -62,6 +64,7 @@ class ReviewConfig:
     correct: str | None = None
     revise: str | None = None
     max_facts: int = 40
+    facts_per_request: int = 4
 
 
 # Prompts of each review method: the ones it needs, then the ones it can do without.
@@ -99,7 +102,16 @@ class WorkflowConfig:
     download_missing: bool = True
 
     def to_dict(self) -> dict[str, object]:
-        return json.loads(json.dumps(asdict(self), default=str))
+        """Return the configuration as plain data.
+
+        A step without a review has no such key, so workflows written before reviews
+        existed keep describing themselves as they did.
+        """
+        data = json.loads(json.dumps(asdict(self), default=str))
+        for step in data["steps"]:
+            if step["review"] is None:
+                del step["review"]
+        return data
 
 
 def artifact_kind(value: str) -> ArtifactKind:
@@ -206,9 +218,14 @@ def _validate_review(step: StepConfig, review: ReviewConfig) -> None:
                 raise ValueError(
                     f"The {name!r} prompt of {label} must contain {placeholder}."
                 )
-    _validate_number(
-        step, "review.max_facts", review.max_facts, integer=True, allow_zero=False
-    )
+    for name in ("max_facts", "facts_per_request"):
+        _validate_number(
+            step,
+            f"review.{name}",
+            getattr(review, name),
+            integer=True,
+            allow_zero=False,
+        )
 
 
 def _check_review_method(method: object, label: str) -> None:
@@ -553,6 +570,8 @@ def _load_review(name: str, data: dict, directory: Path) -> ReviewConfig:
     needed, optional = REVIEW_PROMPTS[method]
     prompts = {*needed, *optional}
     limits = {"max_facts"} if "facts" in prompts else set()
+    if "check" in prompts:
+        limits.add("facts_per_request")
     _reject_unknown_keys(
         data,
         frozenset({"method", *prompts, *limits}),
