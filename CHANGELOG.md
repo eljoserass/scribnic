@@ -41,6 +41,8 @@ see [docs/releasing.md](docs/releasing.md).
   while people speak. On in `nemotron_bonsai_streaming`; set `read_ahead` in the note
   step's `runtime_settings` elsewhere. See
   [docs/streaming.md](docs/streaming.md#read-the-conversation-before-the-note).
+- The Spanish SOAP template tells the model that the transcript may have wrong words, and
+  asks it to mark unclear medicines and doses with «(verificar)».
 - `nemotron_qwen_streaming` records like `nemotron_bonsai_streaming` and writes the
   note with Qwen3.5-4B: better notes, and a longer wait on a small computer.
 - Bonsai runs on Prism's llama.cpp `prism-b12389`. On an RK3588 processor, Bonsai 2 2B
