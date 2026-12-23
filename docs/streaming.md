@@ -10,6 +10,7 @@ or WebSockets.
 | `nvidia_cpp_streaming` | Cache-aware ASR + diarization | PCM over the native WebSocket |
 | `nvidia_cpp_asr_streaming` | Same ASR without the diarizer | PCM over the native WebSocket |
 | `nemotron_bonsai_streaming` | Pieces cut at pauses, each recognized once | None: runs inside Scribnic |
+| `nemotron_qwen_streaming` | The same, with a larger note model | None: runs inside Scribnic |
 | `whisper_bonsai_streaming` | Overlapping windows, encoder recomputed | Small WAV files over HTTP |
 | `lfm3_audio_note` | Causal encoder and incremental prefill; direct note | PCM over the llama-server WebSocket |
 

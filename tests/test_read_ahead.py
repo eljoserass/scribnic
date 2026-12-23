@@ -194,6 +194,15 @@ class ChatTests(unittest.TestCase):
         for body in (rendering, request):
             self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
 
+    def test_both_live_workflows_differ_only_in_the_note_model(self) -> None:
+        """Changing the note model must not change how a visit is recorded."""
+        bonsai = load_workflow("nemotron_bonsai_streaming")
+        qwen = load_workflow("nemotron_qwen_streaming")
+        self.assertEqual(bonsai.steps[0], qwen.steps[0])
+        self.assertEqual(qwen.steps[1].model.name, "Qwen3.5-4B-Q4_K_M")
+        self.assertTrue(qwen.steps[1].runtime.settings["read_ahead"])
+        self.assertEqual(bonsai.steps[1].template, qwen.steps[1].template)
+
     def test_only_llama_server_can_read_ahead(self) -> None:
         """Other servers have neither address."""
         validate_settings(note_step())

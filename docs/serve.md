@@ -44,17 +44,25 @@ engine comes compiled.
 
 With a synthetic Spanish consultation of 90 s:
 
-| | `nemotron_bonsai_streaming` | `whisper_bonsai_streaming` |
-| --- | --- | --- |
-| First text after speech begins, live | 11 s | 14 s |
-| Transcript complete after "finish", live | 1 s | 4 s |
-| Note after "finish", live | 34 s | 39 s |
-| Transcribing the same audio as a file | 24 s | 38 s |
+| | `nemotron_bonsai_streaming` | `nemotron_qwen_streaming` | `whisper_bonsai_streaming` |
+| --- | --- | --- | --- |
+| First text after speech begins, live | 11 s | 11 s | 14 s |
+| Transcript complete after "finish", live | 1 s | 1 s | 4 s |
+| Note after "finish", live | 6 s | 44 s | 39 s |
+| Transcribing the same audio as a file | 24 s | 24 s | 38 s |
+| Memory of the note model | 1.6 GB | 6.5 GB | 1.6 GB |
 
 "Live" replays the audio at the speed of speech, without a microphone. The speech
 model and Scribnic together take 1.2 GB of memory.
 
-The note takes longer the more was said; see
+`nemotron_qwen_streaming` writes better notes and is slower, because Qwen3.5-4B is a
+larger model than Bonsai 2 2B. Choose it with
+`scribnic serve --workflow nemotron_qwen_streaming`. About 2.6 GB of its memory is the
+model file, which the system can take back. The first two columns read the
+conversation while people speak; see
+[streaming](streaming.md#read-the-conversation-before-the-note).
+
+A longer conversation gives a longer wait; see
 [#52](https://github.com/eljoserass/scribnic/issues/52).
 
 ## Connect the clinician's computer
