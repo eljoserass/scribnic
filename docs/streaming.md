@@ -166,8 +166,10 @@ read_ahead = true
   loaded: always in `scribnic serve`, or after `session.start()`.
 - It only reads words that will not change, so it helps most with speech engines that
   do not revise their text.
-- The note request is the same with and without it. If reading early fails, the note
-  model reads everything at the end, as before.
+- The note request is the same with and without it, but the wording of the note can
+  differ, even at temperature 0. Reading in parts rounds numbers differently, and a
+  small model often hesitates between two words.
+- If reading early fails, the note model reads everything at the end, as before.
 - Speech and reading share the processor during the recording.
 
 ## Whisper windows
